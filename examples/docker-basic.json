@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "workload": {
+    "takServer": true,
+    "federationHub": false
+  },
+  "release": {
+    "version": "5.6-RELEASE-57",
+    "packagePath": "C:/private/packages/takserver-docker-5.6-RELEASE-57.zip",
+    "packageFamily": "standard-docker"
+  },
+  "platform": {
+    "target": "docker",
+    "profile": "production"
+  },
+  "names": {
+    "deployment": "tak-docker-001",
+    "server": "tak.example.invalid",
+    "ca": "TAK-DOCKER-001-ROOT-CA",
+    "takContainer": "tak-docker-001-server",
+    "databaseContainer": "tak-docker-001-db",
+    "network": "tak-docker-001-net",
+    "databaseVolume": "tak-docker-001-pgdata"
+  },
+  "resources": {
+    "tak": { "cpu": 4, "memoryGiB": 8 },
+    "database": { "cpu": 2, "memoryGiB": 8 },
+    "storageGiB": 40
+  },
+  "ports": [
+    { "role": "clientTls", "enabled": true, "host": 8089, "container": 8089, "protocol": "tcp" },
+    { "role": "webtak", "enabled": true, "host": 8443, "container": 8443, "protocol": "tcp" },
+    { "role": "federationHttps", "enabled": true, "host": 8444, "container": 8444, "protocol": "tcp" },
+    { "role": "certificateEnrollment", "enabled": true, "host": 8446, "container": 8446, "protocol": "tcp" },
+    { "role": "adminWeb", "enabled": true, "host": 8451, "container": 8451, "protocol": "tcp" },
+    { "role": "federationV1", "enabled": false, "host": 9000, "container": 9000, "protocol": "tcp" },
+    { "role": "federationV2", "enabled": true, "host": 9001, "container": 9001, "protocol": "tcp" },
+    { "role": "federationToken", "enabled": false, "host": 9002, "container": 9002, "protocol": "tcp" },
+    { "role": "fedhubAdmin", "enabled": false, "host": 9100, "container": 9100, "protocol": "tcp" },
+    { "role": "fedhubBroker", "enabled": false, "host": 9102, "container": 9102, "protocol": "tcp" }
+  ],
+  "users": [
+    { "name": "takadmin001", "administrator": true },
+    { "name": "takuser001", "administrator": false }
+  ],
+  "certificates": {
+    "mode": "generate",
+    "passwordSecretRef": "prompt://tak-certificate-password",
+    "exportFullCertDirectory": true,
+    "createEnrollmentZips": true
+  },
+  "federation": {
+    "enabled": true,
+    "v1Enabled": false,
+    "v2Enabled": true,
+    "tokenAuthenticationEnabled": false,
+    "webBaseUrl": "https://tak.example.invalid:8443/Marti"
+  }
+}

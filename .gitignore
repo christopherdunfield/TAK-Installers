@@ -1,0 +1,52 @@
+node_modules/
+dist/
+coverage/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Generated deployment state and bundles
+output/
+artifacts/
+generated/
+runtime/
+work/
+*.generated.*
+deployment-result.json
+deployment-state.json
+
+# User-supplied TAK packages and container archives
+*.rpm
+*.deb
+takserver-docker-*.zip
+takserver-docker-hardened-*.zip
+takserver-fed-hub-*.rpm
+takserver-fed-hub_*.deb
+
+# Secrets and private certificate material
+.env
+.env.*
+!.env.example
+secrets/
+certs/
+certificates/
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.pem
+*.crt
+*.cer
+*.der
+*.csr
+*.srl
+*.dpapi.xml
+*password*
+*credential*
+
+# Generated client packages can contain private keys
+*-enrollment.zip
+*-certs.zip
+MANIFEST/
