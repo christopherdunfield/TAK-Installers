@@ -1,37 +1,60 @@
 # TAK Installer
 
-TAK Installer is a Docker-first deployment planner for repeatable TAK Server installations. The long-term product will let an operator select a TAK package/version, ports, platform, resource names, server identity, users, administrators, certificate behavior, and optional Federation Hub workload from one guided installer.
+TAK Installer is a Docker-first guided installer for repeatable TAK Server installations. An operator can select a TAK package, ports, resource limits, deployment identity, users, administrators, and certificate passwords from a local browser wizard.
 
 ## Current milestone
 
-The repository currently provides the first safe foundation:
+Version `0.2.0-alpha.0` is the validated Windows/Docker milestone. See the [changelog](CHANGELOG.md) and [validation record](docs/VALIDATION.md).
 
-- a versioned deployment specification;
-- validation for names, users, resources, and duplicate ports;
-- a Docker deployment plan and Compose-bundle generator;
-- sanitized sample profiles;
-- explicit artifact contracts for the full `certs/files` archive and per-user enrollment ZIPs;
-- architecture seams for Azure and Federation Hub adapters.
+The current Windows milestone provides:
 
-This alpha does **not** download TAK software. The operator supplies a legitimately obtained TAK Docker release bundle. TAK packages, certificates, keys, passwords, and generated bundles are excluded from Git.
+- a local, non-technical browser wizard;
+- inspection of an operator-supplied standard TAK Server 5.7 Docker package;
+- an in-page folder and ZIP browser, with bounded system checks and package inspection;
+- configurable deployment names, server identity, CA name, resources, and host ports;
+- separate CA/truststore, administrator, and standard-user password policies, with one password per group or unique PKCS#12 passwords per identity;
+- live Docker build, database initialization, TAK startup, certificate generation, and readiness progress;
+- administrator promotion and validated per-user ATAK/WinTAK enrollment ZIPs;
+- private download links for the complete `certs/files` archive and each user's enrollment ZIP;
+- one-click installation of an administrator identity and deployment CA into the current Windows user's certificate stores for Chrome;
+- a versioned specification and CLI/Compose generator for advanced workflows.
+
+This alpha does **not** download TAK software. The operator supplies a legitimately obtained TAK Docker release bundle. The guided apply workflow currently supports the standard TAK Server 5.7 Docker package and fails closed for unvalidated releases such as 5.6. TAK packages, certificates, keys, passwords, and generated bundles are excluded from Git.
+
+On November 4, 2026, the operator confirmed a successful TAK 5.7 Docker deployment, administrator certificate installation and web UI login, and automatic WinTAK connection after importing the generated enrollment ZIP. See [Validation record](docs/VALIDATION.md) for the tested scope and remaining checks.
 
 ## Quick start
 
+For the full end-user experience on Windows:
+
+1. Start Docker Desktop and wait until it reports that the engine is running.
+2. Open PowerShell in this repository.
+3. The first time only, run `npm install`.
+4. Run `npm run installer`.
+5. Keep the PowerShell window open while the local wizard is running. The installer opens in the default browser and walks through package selection, names, resources, ports, users, review, deployment, and downloads.
+
+The wizard binds only to the local computer, creates a random session token, refuses to overwrite an existing deployment folder, and checks every selected host port before deployment. The final operator certificate archive contains private keys and must be stored as sensitive material. Certificate passwords are shown only in the live completion session and are not written into the sanitized installation record.
+
+If PowerShell blocks `npm.ps1`, use `npm.cmd install` and `npm.cmd run installer`. Open the displayed local address in Chrome or Edge if an editor's embedded browser stalls. Browse opens a folder list inside the wizard; it does not launch a separate Windows dialog. You can also paste an absolute ZIP path, including a quoted path copied from Explorer.
+
+System checks offer a retry button when they fail. Package inspection shows activity and returns an error after its time limit rather than leaving its controls disabled. Changing the package path requires a new inspection.
+
+After deployment, install the administrator certificate from the completion page, then close all Chrome windows and reopen Chrome before accessing the web UI. If certificate installation fails, retry it on that same page; the script is read fresh on each attempt. Keep the completion page and installer process open until downloads and certificate installation are finished, because certificate passwords are held only in the live session.
+
+Advanced plan-only workflow:
+
 ```powershell
-npm install
-npm run check
-npm test
 npm run cli -- plan examples/docker-basic.json
 npm run cli -- generate examples/docker-basic.json --output output/docker-basic
 ```
 
-The generated bundle contains a reviewed `compose.yaml`, `.env.example`, sanitized plan, and operator instructions. Applying a deployment and producing live certificates are deliberately separate from generation in this first milestone.
+Generated and applied runtime material is kept under the ignored `runtime/` directory. Do not commit that directory or distribute the full certificate archive to ordinary users.
 
 ## Product phases
 
-1. Docker plan and bundle generation.
-2. Docker apply, readiness checks, certificate generation, admin promotion, and enrollment packaging.
-3. Guided desktop/web wizard.
+1. Docker plan and bundle generation — implemented.
+2. Docker apply, readiness checks, certificate generation, admin promotion, and enrollment packaging for standard TAK 5.7 — implemented.
+3. Guided local Windows browser wizard — implemented in alpha.
 4. Azure deployment adapter.
 5. Federation Hub package and workload adapter.
 

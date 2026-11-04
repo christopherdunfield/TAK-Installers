@@ -12,7 +12,7 @@ export interface DeploymentPlan {
   resources: DeploymentSpec["resources"];
   containers: Array<{ name: string; purpose: string }>;
   ports: Array<{ role: string; mapping: string }>;
-  users: Array<{ name: string; administrator: boolean }>;
+  users: Array<{ name: string; administrator: boolean; certificatePassword: "shared-secret" | "individual-secret" }>;
   artifacts: string[];
   warnings: DeploymentWarning[];
 }
@@ -64,7 +64,11 @@ export function buildPlan(spec: DeploymentSpec): DeploymentPlan {
     ports: spec.ports
       .filter((port) => port.enabled)
       .map((port) => ({ role: port.role, mapping: `${port.host}:${port.container}/${port.protocol}` })),
-    users: spec.users.map((user) => ({ ...user })),
+    users: spec.users.map((user) => ({
+      name: user.name,
+      administrator: user.administrator,
+      certificatePassword: user.certificatePasswordSecretRef ? "individual-secret" : "shared-secret",
+    })),
     artifacts: [
       "sanitized-deployment-result.json",
       "certs-files.zip (private)",

@@ -21,7 +21,13 @@ const validSpec = {
     { role: "clientTls", enabled: true, host: 8089, container: 8089, protocol: "tcp" },
     { role: "federationV2", enabled: true, host: 9001, container: 9001, protocol: "tcp" },
   ],
-  users: [{ name: "takadmin001", administrator: true }],
+  users: [
+    {
+      name: "takadmin001",
+      administrator: true,
+      certificatePasswordSecretRef: "prompt://takadmin001-certificate-password",
+    },
+  ],
   certificates: {
     mode: "generate",
     passwordSecretRef: "prompt://cert-password",
@@ -59,6 +65,15 @@ describe("deployment specification", () => {
     const withoutAdmin = structuredClone(validSpec) as Record<string, unknown>;
     withoutAdmin.users = [{ name: "takuser001", administrator: false }];
     expect(() => DeploymentSpecSchema.parse(withoutAdmin)).toThrow(/administrator/);
+  });
+
+  it("keeps per-user certificate password references out of the sanitized plan", () => {
+    const spec = DeploymentSpecSchema.parse(validSpec);
+    const plan = buildPlan(spec);
+    expect(plan.users).toEqual([
+      { name: "takadmin001", administrator: true, certificatePassword: "individual-secret" },
+    ]);
+    expect(JSON.stringify(plan)).not.toContain("prompt://takadmin001-certificate-password");
   });
 
   it("rejects Federation Hub until its adapter exists", () => {

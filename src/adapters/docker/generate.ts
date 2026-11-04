@@ -7,7 +7,18 @@ import type { DeploymentPlan } from "../../domain/plan.js";
 function quoteShell(value: string): string {
   return `'${value.replaceAll("'", "'\\''")}'`;
 }
+
+function secretEnvironmentSuffix(userName: string): string {
+  return userName.toUpperCase().replaceAll(/[^A-Z0-9]/g, "_");
+}
+
 export async function generateDockerBundle(spec: DeploymentSpec, plan: DeploymentPlan, outputDirectory: string): Promise<void> {
+  if (!/^5\.7(?:\.|-|$)/.test(spec.release.version)) {
+    throw new Error(
+      `TAK ${spec.release.version} does not have a validated Docker compatibility profile. Refusing to apply TAK 5.7 persistence and entrypoint assumptions.`,
+    );
+  }
+
   const output = resolve(outputDirectory);
   await mkdir(output, { recursive: true });
 
@@ -21,8 +32,13 @@ export async function generateDockerBundle(spec: DeploymentSpec, plan: Deploymen
         },
         container_name: spec.names.databaseContainer,
         restart: "unless-stopped",
+        entrypoint: [
+          "/bin/bash",
+          "-lc",
+          "install -d -o postgres -g postgres /var/lib/postgresql/15/data && exec /opt/tak/db-utils/configureInDocker.sh",
+        ],
         networks: { tak: { aliases: ["tak-database"] } },
-        volumes: ["${TAK_PACKAGE_DIR}/tak:/opt/tak", `${spec.names.databaseVolume}:/var/lib/postgresql/data`],
+        volumes: ["${TAK_PACKAGE_DIR}/tak:/opt/tak", `${spec.names.databaseVolume}:/var/lib/postgresql/15/data`],
         cpus: String(spec.resources.database.cpu),
         mem_limit: `${spec.resources.database.memoryGiB}g`,
       },
@@ -53,6 +69,12 @@ export async function generateDockerBundle(spec: DeploymentSpec, plan: Deploymen
     "",
     "# Secret values are supplied at apply time and must not be committed.",
     `TAK_CERT_PASSWORD_SECRET_REF=${spec.certificates.passwordSecretRef}`,
+    ...spec.users
+      .filter((user) => user.certificatePasswordSecretRef)
+      .map(
+        (user) =>
+          `TAK_USER_CERT_PASSWORD_SECRET_REF_${secretEnvironmentSuffix(user.name)}=${user.certificatePasswordSecretRef}`,
+      ),
     "",
   ].join("\n");
 
@@ -67,14 +89,19 @@ This bundle is generated configuration, not a TAK distribution. Extract the legi
 ## Review
 
 1. Review \`deployment-plan.json\` and every port mapping.
-2. Update the supplied TAK package's CoreConfig and certificate metadata using the generated specification before apply. Automated mutation is a Phase 2 feature.
+2. Configure the supplied TAK package's CoreConfig and certificate metadata before starting these services. This advanced CLI bundle requires manual preparation; use the guided installer for automated configuration and certificate generation.
 3. Build with \`docker compose build\`.
 4. Start the database and TAK services with \`docker compose up -d\`.
 5. Do not treat running containers as success; validate TAK logs and authenticated endpoints.
 
 ## Planned certificate users
 
-${spec.users.map((user) => `- ${user.name}${user.administrator ? " (administrator)" : ""}`).join("\n")}
+${spec.users
+  .map(
+    (user) =>
+      `- ${user.name}${user.administrator ? " (administrator)" : ""} — ${user.certificatePasswordSecretRef ? "individual certificate password" : "shared certificate password"}`,
+  )
+  .join("\n")}
 
 Administrator promotion command shape:
 
@@ -82,7 +109,9 @@ Administrator promotion command shape:
 
 ## Private output contract
 
-After Phase 2 apply, export the complete \`/opt/tak/certs/files\` directory to \`certs-files.zip\`. Create one enrollment ZIP per user with a preference file, the user's PKCS#12 identity, \`truststore-root.p12\`, and \`MANIFEST/manifest.xml\`. Never commit these artifacts.
+The guided installer creates the complete \`certs-files.zip\` archive and one enrollment ZIP per user. When applying this advanced bundle manually, export the complete \`/opt/tak/certs/files\` directory to \`certs-files.zip\` and create each enrollment ZIP with a preference file, the user's PKCS#12 identity, \`truststore-root.p12\`, and \`MANIFEST/manifest.xml\`. Never commit these artifacts.
+
+The certificate creation stage must resolve each user's individual password secret when present, or the shared certificate password otherwise. The same resolved value protects that user's \`.p12\` and populates only that user's private enrollment preference.
 `;
 
   const shellPreview = [

@@ -1,0 +1,127 @@
+import { runInNewContext } from "node:vm";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { installerHtml } from "../src/installer/ui.js";
+
+function startup(fetch: typeof globalThis.fetch) {
+  const elements = new Map<string, any>();
+  let retry: any;
+  const getElement = (id: string) => {
+    let markup = "";
+    if (!elements.has(id)) elements.set(id, {
+      get innerHTML() { return markup; },
+      set innerHTML(value: string) {
+        markup = value;
+        if (id === "content") elements.delete("page-error");
+      },
+      textContent: "", value: "", disabled: false, onclick: null,
+      after: (element: any) => { retry = element; },
+      querySelector: () => null,
+      insertBefore: (element: any) => elements.set(element.id, element),
+      remove: () => elements.delete(id),
+    });
+    return elements.get(id);
+  };
+  const html = installerHtml("test-session-token");
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)![1]!;
+  runInNewContext(script, {
+    document: {
+      getElementById: (id: string) => id === "page-error" ? elements.get(id) : getElement(id),
+      createElement: () => ({ className: "", textContent: "", disabled: false }),
+      querySelectorAll: () => [],
+    },
+    location: { search: "" }, URLSearchParams, AbortController,
+    setTimeout, clearTimeout, fetch,
+  });
+  return { elements, retry: () => retry };
+}
+
+describe("installer startup", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("ends a stalled readiness check and allows retry without reloading", async () => {
+    vi.useFakeTimers();
+    let stalled = true;
+    const fetch = vi.fn(async (path, options) => {
+      if (stalled) return new Promise<Response>((_resolve, reject) => {
+        options.signal.addEventListener("abort", () => reject(new Error("aborted")));
+      });
+      return { ok: true, json: async () => path === "/api/system"
+        ? { dockerReady: true, dockerVersion: "test", cpu: 4, memoryGiB: 16 } : [] } as Response;
+    });
+    const page = startup(fetch);
+    expect(page.elements.get("next").disabled).toBe(true);
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(page.elements.get("page-error").textContent).toContain("timed out");
+    expect(page.retry().disabled).toBe(false);
+    stalled = false;
+    await page.retry().onclick();
+    expect(page.elements.has("page-error")).toBe(false);
+    expect(page.elements.get("next").disabled).toBe(false);
+  });
+
+  it("enables navigation even while recovery discovery is still pending", async () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn(async (path, options) => {
+      if (path === "/api/recoveries") return new Promise<Response>((_resolve, reject) => {
+        options.signal.addEventListener("abort", () => reject(new Error("aborted")));
+      });
+      return { ok: true, json: async () => ({ dockerReady: true, cpu: 4, memoryGiB: 16 }) } as Response;
+    });
+    const page = startup(fetch);
+    await vi.advanceTimersByTimeAsync(0);
+    const next = page.elements.get("next");
+    expect(next.disabled).toBe(false);
+    expect(next.onclick).toBeTypeOf("function");
+    next.onclick();
+    expect(page.elements.get("content").innerHTML).toContain("Select your TAK package");
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(page.elements.has("page-error")).toBe(false);
+  });
+
+  it("restores package controls after inspection times out", async () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn(async (path, options) => {
+      if (path === "/api/package/inspect") return new Promise<Response>((_resolve, reject) => {
+        options.signal.addEventListener("abort", () => reject(new Error("aborted")));
+      });
+      return { ok: true, json: async () => path === "/api/system"
+        ? { dockerReady: true, cpu: 4, memoryGiB: 16 } : [] } as Response;
+    });
+    const page = startup(fetch);
+    await vi.advanceTimersByTimeAsync(0);
+    page.elements.get("next").onclick();
+    page.elements.get("packagePath").value = "C:/packages/example.zip";
+    const inspecting = page.elements.get("inspect").onclick();
+    expect(page.elements.get("browse").disabled).toBe(true);
+    await vi.advanceTimersByTimeAsync(190_000);
+    await inspecting;
+    expect(page.elements.get("page-error").textContent).toContain("timed out");
+    expect(page.elements.get("inspect").disabled).toBe(false);
+    expect(page.elements.get("browse").disabled).toBe(false);
+    expect(page.elements.get("packagePath").disabled).toBe(false);
+    expect(page.elements.get("next").disabled).toBe(true);
+  });
+
+  it("uses the in-page browser and displays an unsupported package result", async () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn(async (path) => ({ ok: true, json: async () => {
+      if (path === "/api/system") return { dockerReady: true, cpu: 4, memoryGiB: 16 };
+      if (path === "/api/package/browse") return { directory: "C:/packages", parentDirectory: "C:/", entries: [] };
+      if (path === "/api/package/inspect") return {
+        path: "C:/packages/example.zip", version: "5.6", supported: false,
+        reason: "Only TAK 5.7 can apply", entryCount: 99, sha256: "synthetic-hash",
+      };
+      return [];
+    } }) as Response);
+    const page = startup(fetch);
+    await vi.advanceTimersByTimeAsync(0);
+    page.elements.get("next").onclick();
+    await page.elements.get("browse").onclick();
+    expect(page.elements.get("package-browser").innerHTML).toContain("Choose a local TAK Docker ZIP");
+    expect(fetch.mock.calls.some(([path]) => path === "/api/package/select")).toBe(false);
+    await page.elements.get("inspect").onclick();
+    expect(page.elements.get("content").innerHTML).toContain("Blocked");
+    expect(page.elements.get("next").disabled).toBe(true);
+    expect(page.elements.get("inspect").disabled).toBe(false);
+  });
+});

@@ -60,6 +60,7 @@ export const DeploymentSpecSchema = z
         z.object({
           name: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_.-]{2,63}$/),
           administrator: z.boolean(),
+          certificatePasswordSecretRef: z.string().min(1).optional(),
         }),
       )
       .min(1),

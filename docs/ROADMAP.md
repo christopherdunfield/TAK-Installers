@@ -1,5 +1,11 @@
 # Roadmap
 
+## Validated checkpoint - November 4, 2026
+
+The operator confirmed TAK 5.7 Docker deployment, Windows administrator certificate installation and web UI login, and automatic WinTAK connection using the generated enrollment ZIP. Startup and inspection timeout recovery, in-page package browsing, and module-independent certificate validation have regression coverage. See [Validation record](VALIDATION.md).
+
+ATAK import, federation, Linux certificate installation, backup/restore, upgrades, and rollback remain outside this checkpoint. Automated authenticated readiness checks remain a follow-up to the operator-confirmed admin and client connections.
+
 ## Phase 1 - Docker configuration compiler
 
 - Versioned deployment specification and validation.
@@ -11,7 +17,10 @@
 
 ## Phase 2 - Docker deployment engine
 
+The standard TAK Server 5.7 Docker apply path is implemented in alpha. Backup/restore, upgrades, rollback automation, broader release adapters, and deeper authenticated validation remain planned.
+
 - Inspect and safely extract standard TAK Docker release bundles.
+- Add explicit TAK 5.6 and 5.7 compatibility fixtures and independently validate their PostgreSQL data paths and configuration differences.
 - Generate CoreConfig, certificate metadata, and connector configuration from the plan.
 - Build and start TAK/PostgreSQL containers with persistent storage.
 - Generate root, server, normal-user, and administrator certificates.
@@ -21,6 +30,8 @@
 - Add backup, restore, upgrade, rollback, and diagnostics commands.
 
 ## Phase 3 - Guided installer
+
+The local Windows browser wizard is implemented in alpha. Native packaging, Linux usability polish, and configuration-only export remain planned.
 
 - Reuse the domain and adapter APIs in a non-technical wizard.
 - Package for Windows first, with Linux support retained.
@@ -40,3 +51,15 @@
 - Model FedHub's policy manager, plugin manager, admin UI, broker, optional MongoDB/MFDT, certificates, ports, and resource sizing.
 - Support standalone Hub and TAK-plus-Hub plans without conflating their trust stores or lifecycle.
 - Require end-to-end connection and policy validation before labeling a deployment successful.
+
+## Phase 6 - Secure certificate delivery
+
+- Offer an optional dedicated certificate-delivery service after certificate generation and enrollment ZIP validation.
+- Support a browser portal authenticated through Microsoft Entra ID and, when explicitly enabled, hardened local accounts.
+- Evaluate SFTP as an alternative delivery adapter for environments that require managed file transfer.
+- Authorize every download by deployment and certificate identity so users can retrieve only their own enrollment package.
+- Give certificate-delivery administrators audited access to any user's enrollment package and the deployment's public `ca.pem` for federation trust exchange.
+- Use encrypted private storage, short-lived download grants, configurable expiration and download limits, revocation, and complete audit events.
+- Keep certificate delivery isolated from WebTAK and the TAK administration UI; never expose the complete `certs/files` archive or CA private keys to ordinary users.
+- Label `ca.pem` as public trust material, display its SHA-256 fingerprint and certificate identity, and never place `ca-do-not-share.key` or `root-ca-do-not-share.key` in the delivery service.
+- Allow administrators to regenerate, replace, disable, and securely remove an individual user's package without exposing its password.

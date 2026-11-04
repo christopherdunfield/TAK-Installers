@@ -5,8 +5,8 @@
     "federationHub": false
   },
   "release": {
-    "version": "5.6-RELEASE-57",
-    "packagePath": "C:/private/packages/takserver-docker-5.6-RELEASE-57.zip",
+    "version": "5.7-RELEASE-32",
+    "packagePath": "C:/private/packages/takserver-docker-5.7-RELEASE-32.zip",
     "packageFamily": "standard-docker"
   },
   "platform": {
@@ -40,8 +40,16 @@
     { "role": "fedhubBroker", "enabled": false, "host": 9102, "container": 9102, "protocol": "tcp" }
   ],
   "users": [
-    { "name": "takadmin001", "administrator": true },
-    { "name": "takuser001", "administrator": false }
+    {
+      "name": "takadmin001",
+      "administrator": true,
+      "certificatePasswordSecretRef": "prompt://takadmin001-certificate-password"
+    },
+    {
+      "name": "takuser001",
+      "administrator": false,
+      "certificatePasswordSecretRef": "prompt://takuser001-certificate-password"
+    }
   ],
   "certificates": {
     "mode": "generate",
