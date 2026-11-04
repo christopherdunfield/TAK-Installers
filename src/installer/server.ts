@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { randomBytes } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { readdir, readFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import http, { type IncomingMessage, type ServerResponse } from "node:http";
 import { userInfo } from "node:os";
 import { basename, join, resolve } from "node:path";
@@ -20,8 +20,11 @@ import {
 import { installerHtml } from "./ui.js";
 
 const repositoryRoot = process.cwd();
+const runtimeRoot = process.env.TAK_INSTALLER_DATA_DIR
+  ? join(resolve(process.env.TAK_INSTALLER_DATA_DIR), "installer-deployments")
+  : join(repositoryRoot, "runtime", "installer-deployments");
 const sessionToken = randomBytes(32).toString("base64url");
-const jobs = new JobManager(repositoryRoot);
+const jobs = new JobManager(repositoryRoot, runtimeRoot);
 const execFileAsync = promisify(execFile);
 
 async function installAdministratorCertificate(job: InstallJob, userName: string) {
@@ -62,7 +65,6 @@ async function installAdministratorCertificate(job: InstallJob, userName: string
 }
 
 async function recoverableDeployments() {
-  const runtimeRoot = join(repositoryRoot, "runtime", "installer-deployments");
   try {
     const entries = await readdir(runtimeRoot, { withFileTypes: true });
     const recoveries: unknown[] = [];
@@ -183,6 +185,12 @@ const server = http.createServer(async (request, response) => {
       json(response, 202, { jobId: job.id });
       return;
     }
+    const diagnosticsMatch = url.pathname.match(/^\/api\/jobs\/([a-f0-9-]+)\/diagnostics$/i);
+    if (request.method === "GET" && diagnosticsMatch) {
+      response.setHeader("content-disposition", `attachment; filename="TAK-Installer-diagnostics-${diagnosticsMatch[1]}.json"`);
+      json(response, 200, jobs.diagnostics(diagnosticsMatch[1]!));
+      return;
+    }
     const jobMatch = url.pathname.match(/^\/api\/jobs\/([a-f0-9-]+)$/i);
     if (request.method === "GET" && jobMatch) {
       const job = jobs.get(jobMatch[1]!);
@@ -239,9 +247,14 @@ async function listen() {
   if (port >= 17920) throw new Error("No local installer port is available between 17890 and 17919");
   await new Promise<void>((resolvePromise) => server.listen(port, "127.0.0.1", resolvePromise));
   const installerUrl = `http://127.0.0.1:${port}/`;
+  if (process.env.TAK_INSTALLER_READY_FILE) {
+    const readyFile = resolve(process.env.TAK_INSTALLER_READY_FILE);
+    await mkdir(resolve(readyFile, ".."), { recursive: true });
+    await writeFile(readyFile, JSON.stringify({ pid: process.pid, url: installerUrl }), { mode: 0o600 });
+  }
   process.stdout.write(`TAK Installer is ready at ${installerUrl}\n`);
   process.stdout.write("Keep this window open while the installer is running. Press Ctrl+C to stop it.\n");
-  if (process.platform === "win32") {
+  if (process.platform === "win32" && process.env.TAK_INSTALLER_NO_BROWSER !== "1") {
     const opener = spawn("powershell.exe", ["-NoProfile", "-Command", `Start-Process '${installerUrl}'`], {
       detached: true,
       stdio: "ignore",

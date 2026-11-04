@@ -5,6 +5,8 @@ import { describe, expect, it } from "vitest";
 import { generateDockerBundle } from "../src/adapters/docker/generate.js";
 import { buildPlan } from "../src/domain/plan.js";
 import { DeploymentSpecSchema } from "../src/domain/spec.js";
+import YAML from "yaml";
+import { TAK57_DATABASE_IMAGE } from "../src/adapters/docker/profile.js";
 
 function dockerSpec(version: string) {
   return DeploymentSpecSchema.parse({
@@ -55,6 +57,11 @@ describe("Docker bundle generation", () => {
       const envExample = await readFile(join(output, ".env.example"), "utf8");
       expect(compose).toContain("/var/lib/postgresql/15/data");
       expect(compose).toContain("install -d -o postgres -g postgres");
+      const generated = YAML.parse(compose);
+      expect(generated.services.database.build.dockerfile).toBeUndefined();
+      expect(generated.services.database.build.dockerfile_inline).toContain(`FROM ${TAK57_DATABASE_IMAGE}`);
+      expect(generated.services.database.build.dockerfile_inline).toContain("postgresql-15-postgis-3 openjdk-17-jdk");
+      expect(generated.services.database.build.dockerfile_inline).not.toContain("bullseye");
       expect(envExample).toContain(
         "TAK_USER_CERT_PASSWORD_SECRET_REF_TAKADMIN001=prompt://takadmin001-certificate-password",
       );

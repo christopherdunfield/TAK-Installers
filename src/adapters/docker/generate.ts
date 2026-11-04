@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import YAML from "yaml";
 import type { DeploymentSpec } from "../../domain/spec.js";
 import type { DeploymentPlan } from "../../domain/plan.js";
+import { TAK57_DATABASE_DOCKERFILE, TAK57_DATABASE_IMAGE } from "./profile.js";
 
 function quoteShell(value: string): string {
   return `'${value.replaceAll("'", "'\\''")}'`;
@@ -28,7 +29,7 @@ export async function generateDockerBundle(spec: DeploymentSpec, plan: Deploymen
       database: {
         build: {
           context: "${TAK_PACKAGE_DIR}",
-          dockerfile: "docker/Dockerfile.takserver-db",
+          dockerfile_inline: TAK57_DATABASE_DOCKERFILE,
         },
         container_name: spec.names.databaseContainer,
         restart: "unless-stopped",
@@ -83,6 +84,8 @@ export async function generateDockerBundle(spec: DeploymentSpec, plan: Deploymen
 Deployment: ${spec.names.deployment}
 TAK release: ${spec.release.version}
 Server identity: ${spec.names.server}
+
+Database build profile: ${TAK57_DATABASE_IMAGE}, PostgreSQL 15, PostGIS 3, and Java 17. The inline build replaces the supplied bundle's obsolete PostgreSQL 15.1/Bullseye build recipe without modifying the original TAK package. Docker Compose 2.17 or later is required.
 
 This bundle is generated configuration, not a TAK distribution. Extract the legitimately obtained TAK Docker package outside this repository, copy \`.env.example\` to a private \`.env\`, and set \`TAK_PACKAGE_DIR\` to that absolute directory.
 

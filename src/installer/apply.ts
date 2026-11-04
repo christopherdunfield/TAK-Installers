@@ -5,6 +5,7 @@ import net from "node:net";
 import { basename, join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { execFile } from "node:child_process";
+import { StringDecoder } from "node:string_decoder";
 import { buildPlan } from "../domain/plan.js";
 import { generateDockerBundle } from "../adapters/docker/generate.js";
 import type { InstallerRequest } from "./model.js";
@@ -44,6 +45,9 @@ export interface InstallJob {
   createdAt: string;
   finishedAt?: string;
   error?: string;
+  failurePhase?: string;
+  retryCompletionAvailable?: boolean;
+  previousFailure?: { phase: string; error: string };
   result?: InstallResult;
 }
 
@@ -52,9 +56,9 @@ export class JobManager {
   private readonly runtimeRoot: string;
   private readonly repositoryRoot: string;
 
-  constructor(repositoryRoot: string) {
+  constructor(repositoryRoot: string, runtimeRoot = join(repositoryRoot, "runtime", "installer-deployments")) {
     this.repositoryRoot = repositoryRoot;
-    this.runtimeRoot = join(repositoryRoot, "runtime", "installer-deployments");
+    this.runtimeRoot = runtimeRoot;
   }
 
   create(request: InstallerRequest, inspection: PackageInspection): InstallJob {
@@ -89,11 +93,42 @@ export class JobManager {
     job.events.push({ id: job.events.length + 1, at: new Date().toISOString(), phase, level, message });
   }
 
+  private async fail(job: InstallJob, error: unknown, secrets: string[], deploymentRoot?: string, recordFirst = true) {
+    job.failurePhase = job.events.at(-1)?.phase ?? "preflight";
+    job.error = this.redact(error instanceof Error ? error.message : String(error), secrets);
+    job.state = "failed";
+    job.finishedAt = new Date().toISOString();
+    this.event(job, "failed", job.error, "error");
+    if (!deploymentRoot) return;
+    const failure = JSON.stringify({ schemaVersion: 1, jobId: job.id, phase: job.failurePhase, error: job.error, at: job.finishedAt }, null, 2);
+    try {
+      if (recordFirst) {
+        try { await writeFile(join(deploymentRoot, "first-failure.json"), failure, { flag: "wx", mode: 0o600 }); }
+        catch (writeError) { if ((writeError as NodeJS.ErrnoException).code !== "EEXIST") throw writeError; }
+      }
+      await writeFile(join(deploymentRoot, "last-failure.json"), failure, { mode: 0o600 });
+    } catch {
+      this.event(job, "diagnostics", "Could not save failure details; keep this installer session open.", "warning");
+    }
+  }
+
+  diagnostics(id: string) {
+    const job = this.jobs.get(id);
+    if (!job) throw new Error("Installation job not found");
+    return {
+      schemaVersion: 1, jobId: job.id, state: job.state, failurePhase: job.failurePhase,
+      error: job.error, previousFailure: job.previousFailure,
+      phases: [...new Set(job.events.map(event => event.phase))],
+      retryCompletionAvailable: job.retryCompletionAvailable === true,
+    };
+  }
+
   private async apply(job: InstallJob, request: InstallerRequest, inspection: PackageInspection) {
     job.state = "running";
     const deploymentRoot = join(this.runtimeRoot, request.deploymentName);
     const packageStage = join(deploymentRoot, "package");
     const bundle = join(deploymentRoot, "bundle");
+    let ownsDeployment = false;
     const secretValues = [
       request.sharedCertificatePassword,
       ...request.users.flatMap((user) => (user.password ? [user.password] : [])),
@@ -118,7 +153,10 @@ export class JobManager {
       }
       if (!inspection.supported) throw new Error(inspection.reason ?? "The selected TAK package is unsupported");
 
-      await mkdir(packageStage, { recursive: true });
+      await mkdir(this.runtimeRoot, { recursive: true });
+      await mkdir(deploymentRoot);
+      ownsDeployment = true;
+      await mkdir(packageStage);
       this.event(job, "package", `Extracting ${inspection.fileName}`);
       await this.command(job, "package", "tar", ["-xf", request.packagePath, "-C", packageStage], {}, secretValues);
       const extractedRoot = resolve(packageStage, inspection.rootDirectory);
@@ -228,16 +266,20 @@ export class JobManager {
         secretValues,
       );
 
+      const requiredCertificates = ["truststore-root.p12", "truststore-root.jks", "takserver.jks", "ca.pem", ...request.users.map(user => `${user.name}.p12`)];
+      for (const file of requiredCertificates) {
+        try { await access(join(takRoot, "certs", "files", file)); }
+        catch { throw new Error(`Certificate generation did not produce ${file}. Completion cannot continue; review the certificate phase.`); }
+      }
+      job.retryCompletionAvailable = true;
+
       this.event(job, "takserver", "Restarting TAK Server with the generated identities");
       await this.compose(job, "takserver", bundle, ["restart", "takserver"], secretValues);
       await this.waitForPorts(job, request);
       await this.waitForTakApi(job, spec.names.takContainer, secretValues);
       await this.finalizeDeployment(job, request, deploymentRoot, extractedRoot, spec.names.takContainer, secretValues);
     } catch (error) {
-      job.state = "failed";
-      job.finishedAt = new Date().toISOString();
-      job.error = this.redact(error instanceof Error ? error.message : String(error), secretValues);
-      this.event(job, "failed", job.error, "error");
+      await this.fail(job, error, secretValues, ownsDeployment ? deploymentRoot : undefined);
     }
   }
 
@@ -246,6 +288,7 @@ export class JobManager {
     const deploymentRoot = join(this.runtimeRoot, request.deploymentName);
     const extractedRoot = resolve(join(deploymentRoot, "package", inspection.rootDirectory));
     const secretValues = [request.sharedCertificatePassword, ...request.users.flatMap((user) => (user.password ? [user.password] : []))];
+    let matchingDeployment = false;
     try {
       this.event(job, "recovery", "Validating the existing deployment and certificate identities");
       const installation = JSON.parse(await readFile(join(deploymentRoot, "installation.json"), "utf8")) as {
@@ -261,9 +304,24 @@ export class JobManager {
       ) {
         throw new Error("The recovery request does not match the existing deployment record");
       }
+      matchingDeployment = true;
+      try {
+        const first = JSON.parse(await readFile(join(deploymentRoot, "first-failure.json"), "utf8")) as { phase?: string; error?: string };
+        if (first.phase && first.error) job.previousFailure = { phase: first.phase, error: this.redact(first.error, secretValues) };
+      } catch { /* Older packages did not persist failure details. */ }
       const spec = toDeploymentSpec(request, inspection.version);
-      await access(join(extractedRoot, "tak", "certs", "files", "truststore-root.p12"));
-      for (const user of request.users) await access(join(extractedRoot, "tak", "certs", "files", `${user.name}.p12`));
+      const expected = ["truststore-root.p12", "truststore-root.jks", "takserver.jks", "ca.pem", ...request.users.map(user => `${user.name}.p12`)];
+      const missing: string[] = [];
+      for (const file of expected) {
+        try { await access(join(extractedRoot, "tak", "certs", "files", file)); }
+        catch { missing.push(file); }
+      }
+      if (missing.length) {
+        job.retryCompletionAvailable = false;
+        const original = job.previousFailure ? ` Original failure during ${job.previousFailure.phase}: ${job.previousFailure.error}` : " This older deployment has no saved original failure; inspect the earlier deployment error and Docker container status.";
+        throw new Error(`The previous deployment stopped before certificate creation completed. Missing: ${missing.join(", ")}. Retry completion requires existing certificates and will not regenerate a CA or overwrite identities.${original}`);
+      }
+      job.retryCompletionAvailable = true;
       const { stdout } = await execFileAsync("docker", ["inspect", "-f", "{{.State.Running}}", spec.names.takContainer]);
       if (stdout.trim() !== "true") throw new Error("The existing TAK Server container is not running");
       this.event(job, "recovery", "Existing containers and certificates are ready; resuming finalization", "success");
@@ -271,10 +329,7 @@ export class JobManager {
       await this.waitForTakApi(job, spec.names.takContainer, secretValues);
       await this.finalizeDeployment(job, request, deploymentRoot, extractedRoot, spec.names.takContainer, secretValues);
     } catch (error) {
-      job.state = "failed";
-      job.finishedAt = new Date().toISOString();
-      job.error = this.redact(error instanceof Error ? error.message : String(error), secretValues);
-      this.event(job, "failed", job.error, "error");
+      await this.fail(job, error, secretValues, matchingDeployment ? deploymentRoot : undefined, false);
     }
   }
 
@@ -472,24 +527,30 @@ export class JobManager {
         windowsHide: true,
         shell: false,
       });
-      let pending = "";
       let errorOutput = "";
+      const output = { decoder: new StringDecoder("utf8"), pending: "" };
+      const errors = { decoder: new StringDecoder("utf8"), pending: "" };
+      const emitLine = (line: string, isError: boolean) => {
+        const text = this.redact(line, secrets);
+        if (isError) errorOutput = `${errorOutput}${text}\n`.slice(-8_000);
+        const trimmed = text.trim();
+        if (trimmed && !this.noisyLine(trimmed)) this.event(job, phase, trimmed);
+      };
       const consume = (chunk: Buffer, isError: boolean) => {
-        const text = this.redact(chunk.toString("utf8"), secrets);
-        if (isError) errorOutput = `${errorOutput}${text}`.slice(-8_000);
-        pending += text;
-        const lines = pending.split(/\r?\n/);
-        pending = lines.pop() ?? "";
-        for (const line of lines) {
-          const trimmed = line.trim();
-          if (trimmed && !this.noisyLine(trimmed)) this.event(job, phase, trimmed);
-        }
+        const stream = isError ? errors : output;
+        stream.pending += stream.decoder.write(chunk);
+        const lines = stream.pending.split(/\r?\n/);
+        stream.pending = lines.pop() ?? "";
+        for (const line of lines) emitLine(line, isError);
       };
       child.stdout.on("data", (chunk: Buffer) => consume(chunk, false));
       child.stderr.on("data", (chunk: Buffer) => consume(chunk, true));
       child.once("error", rejectPromise);
       child.once("close", (code) => {
-        if (pending.trim() && !this.noisyLine(pending.trim())) this.event(job, phase, pending.trim());
+        for (const [stream, isError] of [[output, false], [errors, true]] as const) {
+          const last = stream.pending + stream.decoder.end();
+          if (last) emitLine(last, isError);
+        }
         if (code === 0) resolvePromise();
         else rejectPromise(new Error(`${program} exited with code ${code}: ${errorOutput.trim()}`));
       });
@@ -501,7 +562,7 @@ export class JobManager {
   }
 
   private redact(value: string, secrets: string[]) {
-    return secrets.filter(Boolean).reduce((text, secret) => text.replaceAll(secret, "[secret]"), value);
+    return secrets.filter(Boolean).sort((a, b) => b.length - a.length).reduce((text, secret) => text.replaceAll(secret, "[secret]"), value);
   }
 
   private async delay(milliseconds: number) {

@@ -38,6 +38,10 @@ Future `packages` and `artifacts` boundaries may extract the current inspection 
 
 The standard 5.7 Docker database entrypoint initializes PostgreSQL under `/var/lib/postgresql/15/data`; the Docker adapter mounts persistence at that exact runtime path rather than assuming the upstream image's unused default data path.
 
+For fresh TAK 5.7 builds, `adapters/docker/profile.ts` supplies a digest-pinned PostgreSQL 15.19 Bookworm recipe through Compose `dockerfile_inline` (Compose 2.17+). It installs PostGIS 3 and Java 17 and retains the supplied TAK database entrypoint. The original TAK package is not modified. The bundle's original PostgreSQL 15.1/Bullseye recipe stopped building after the Bullseye PostgreSQL repository was archived in September 2026; see the [PostgreSQL notice](https://www.postgresql.org/message-id/apWm8-epjef2xpkM%40msg.df7cb.de).
+
+Deployment failures retain a sanitized `first-failure.json` and `last-failure.json` in private deployment storage. Recovery validates the record and existing certificate files before allowing completion. It does not recreate a CA or overwrite identities when an earlier phase failed.
+
 This path is release-specific evidence, not a universal TAK default. If TAK 5.6 or another release is selected, the package inspector must independently verify `version.txt`, both Dockerfiles, the database entrypoint, CoreConfig schema/example, certificate scripts, and the actual PostgreSQL data directory. A version adapter may then select the validated path. The installer must fail closed instead of applying 5.7 assumptions to a 5.6 bundle.
 
 ## Lifecycle contract

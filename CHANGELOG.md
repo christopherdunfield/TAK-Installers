@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.1-alpha.0 - Fresh-machine database build fix
+
+- Replace the TAK 5.7 bundle's obsolete `postgres:15.1` build base with digest-pinned PostgreSQL 15.19 on Debian Bookworm, retaining PostGIS 3, Java 17, and TAK's PostgreSQL 15 data path. The old Bullseye PostgreSQL repository was archived and now makes fresh builds fail with apt exit 100.
+- Preserve the first deployment failure and redact process output after reassembling complete lines, including secrets split across output chunks.
+- Gate completion retry on the required certificate files and explain early failures without generating replacement CAs or overwriting identities.
+- Add a failed-job diagnostic download and a read-only Windows diagnostic collector that excludes raw logs, configuration contents, passwords, and certificates.
+- Record operator-confirmed system preparation, deployment, administrator web login, and WinTAK enrollment on a separate Windows test machine using the corrected package.
+
+## 0.3.0-alpha.0 - Windows distribution preview
+
+- Added a shareable Windows x64 ZIP containing the compiled application, production dependencies, and a verified portable Node.js runtime.
+- Added a double-click launcher with integrity checks, WSL/Docker setup, restart instructions, and Docker Linux-engine readiness checks.
+- Kept the wizard in the normal user's context and moved packaged deployment state to `%LOCALAPPDATA%\TAKInstaller`.
+- Added packaging exclusion tests and a standalone distribution smoke test. Separate-machine validation was completed with the corrected `0.3.1-alpha.0` package.
+
 ## 0.2.0-alpha.0 - November 4, 2026
 
 - Added the guided local Windows installer for standard TAK Server 5.7 Docker packages, including configurable resources, identities, users, passwords, and host ports.

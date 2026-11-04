@@ -1,5 +1,17 @@
 # Validation record
 
+## Fresh-machine build correction - 0.3.1-alpha.0
+
+An external test reached the browser wizard after system preparation, then failed while building the database image. A later completion retry reported a missing `truststore-root.p12`; that was a secondary error because certificate generation had not started.
+
+The original `postgres:15.1` base reproduced an `apt-get update` failure locally: `bullseye-pgdg` returned HTTP 404 with no Release file. PostgreSQL's [repository retirement notice](https://www.postgresql.org/message-id/apWm8-epjef2xpkM%40msg.df7cb.de) confirms that this repository was archived and removed from the active endpoint.
+
+The corrected digest-pinned PostgreSQL 15.19 Bookworm recipe passed a no-cache build. In a disposable container with no network, no live volumes, and temporary database storage, PostgreSQL initialized at `/var/lib/postgresql/15/data`, Java 17 ran, and `postgis`, `postgis_topology`, and `fuzzystrmatch` extensions were created successfully.
+
+All 26 tests, TypeScript checks, and compilation passed. The generated inline Compose build validated, and the rebuilt Windows ZIP passed its extraction, CMD launcher, bundled wizard, token enforcement, private-data isolation, and corrupt-payload rejection checks. Recovery tests preserve the initial redacted failure, reject completion before certificate generation, and leave mismatched deployments untouched.
+
+After receiving `0.3.1-alpha.0`, the operator confirmed successful deployment on the separate test machine, followed by successful administrator web UI login and WinTAK enrollment. Together with the earlier reported system preparation and wizard launch, this completes the operator-reported separate-machine workflow for this package. The exact machine configuration and whether a prerequisite restart was required were not recorded. No existing live deployment was upgraded or modified during local build validation.
+
 ## Windows / TAK 5.7 checkpoint - November 4, 2026
 
 This checkpoint covers the standard TAK Server `5.7-RELEASE-32` Docker package on Windows with Docker Desktop's Linux engine. It records one successful operator workflow, not a production-readiness certification or proof that every optional service works.

@@ -4,7 +4,7 @@ TAK Installer is a Docker-first guided installer for repeatable TAK Server insta
 
 ## Current milestone
 
-Version `0.2.0-alpha.0` is the validated Windows/Docker milestone. See the [changelog](CHANGELOG.md) and [validation record](docs/VALIDATION.md).
+Version `0.3.1-alpha.0` packages the Windows installer and fixes fresh database builds and failure diagnostics. The operator confirmed the separate-machine workflow through system preparation, TAK deployment, administrator web login, and WinTAK ZIP enrollment. See the [changelog](CHANGELOG.md) and [validation record](docs/VALIDATION.md).
 
 The current Windows milestone provides:
 
@@ -25,7 +25,9 @@ On November 4, 2026, the operator confirmed a successful TAK 5.7 Docker deployme
 
 ## Quick start
 
-For the full end-user experience on Windows:
+For recipients, use the Windows x64 ZIP: extract it and double-click **Start TAK Installer.cmd**. The package includes Node.js and application dependencies, handles missing WSL/Docker prerequisites, and opens the wizard when Docker is ready. See [Windows distribution](docs/WINDOWS_PACKAGE.md) for build instructions, private-data location, and validation limits.
+
+For development from source on Windows:
 
 1. Start Docker Desktop and wait until it reports that the engine is running.
 2. Open PowerShell in this repository.

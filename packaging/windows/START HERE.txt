@@ -1,0 +1,45 @@
+TAK INSTALLER - WINDOWS x64
+
+1. Extract the entire ZIP to a permanent local folder. Do not run from inside the ZIP.
+2. Double-click "Start TAK Installer.cmd" as your normal Windows user.
+3. Allow WSL setup if Windows requests administrator approval. If a restart is
+   required, restart Windows yourself, then launch the same file again.
+4. Complete Docker Desktop's installer and first-run prompts if it is missing.
+   Review Docker's terms and your organization's licensing requirements.
+5. The TAK wizard opens when Docker's Linux engine and Compose are ready.
+6. Select your legitimately obtained standard TAK Server 5.7 Docker ZIP.
+
+Node.js and the application's dependencies are included. No npm, Git, or source
+build is needed. Internet is needed for missing prerequisites and Docker builds.
+TAK software, deployment files, passwords, and certificates are not bundled.
+
+Keep the launcher window open until deployment, private downloads, and browser
+certificate installation are complete. Close it or press Ctrl+C to stop the wizard.
+The TAK Docker containers continue running separately.
+
+PRIVATE DATA: %LOCALAPPDATA%\TAKInstaller\installer-deployments
+Do not share that directory or repackage a used installation. It contains private
+keys and passwords. To distribute the tool, share only the original clean ZIP.
+Deleting the extracted tool does not remove Docker, WSL, containers, or private data.
+
+Requirements: supported x64 Windows 10/11, hardware virtualization, sufficient
+disk space, and administrator access for enabling WSL. Plan for at least 16 GB
+system RAM for the default TAK + database configuration. Firmware settings,
+enterprise restrictions, required restarts, and Docker agreements require the user.
+Windows Server, ARM64, and an offline first installation are not supported here.
+
+The CMD launcher sets execution policy only for its PowerShell process; it does
+not change the machine or user execution policy. Organization-enforced signing
+or application-control policies may require your IT team to sign/approve it.
+
+For a diagnostic check without installing anything:
+  Start TAK Installer.cmd -CheckOnly
+
+If deployment fails, keep the first error and use Download diagnostics when
+offered. You can also double-click "Collect diagnostics.cmd" for a read-only
+JSON report; it prints the saved report's path. Completion retry requires
+existing certificates and cannot recover an earlier failed image build.
+
+Official prerequisite guidance:
+https://docs.docker.com/desktop/setup/install/windows-install/
+https://learn.microsoft.com/windows/wsl/basic-commands

@@ -2,7 +2,7 @@ import { runInNewContext } from "node:vm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { installerHtml } from "../src/installer/ui.js";
 
-function startup(fetch: typeof globalThis.fetch) {
+function startup(fetch: typeof globalThis.fetch, search = "") {
   const elements = new Map<string, any>();
   let retry: any;
   const getElement = (id: string) => {
@@ -29,7 +29,7 @@ function startup(fetch: typeof globalThis.fetch) {
       createElement: () => ({ className: "", textContent: "", disabled: false }),
       querySelectorAll: () => [],
     },
-    location: { search: "" }, URLSearchParams, AbortController,
+    location: { search }, URLSearchParams, AbortController,
     setTimeout, clearTimeout, fetch,
   });
   return { elements, retry: () => retry };
@@ -123,5 +123,18 @@ describe("installer startup", () => {
     expect(page.elements.get("content").innerHTML).toContain("Blocked");
     expect(page.elements.get("next").disabled).toBe(true);
     expect(page.elements.get("inspect").disabled).toBe(false);
+  });
+
+  it("offers diagnostics without completion retry when certificates were never created", async () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn(async () => ({ ok: true, json: async () => ({
+      id: "test-job", state: "failed", error: "Earlier deployment failed before certificates", events: [], retryCompletionAvailable: false,
+    }) }) as Response);
+    const page = startup(fetch, "?job=test-job");
+    await vi.advanceTimersByTimeAsync(0);
+    const actions = page.elements.get("deployActions").innerHTML;
+    expect(actions).toContain("Download diagnostics");
+    expect(actions).not.toContain('id="retryCompletion"');
+    expect(actions).toContain("Earlier deployment failed");
   });
 });
