@@ -8,6 +8,9 @@ import { execFile } from "node:child_process";
 
 const execFileAsync = promisify(execFile);
 
+// Windows ships libarchive tar; Ubuntu's GNU tar cannot inspect ZIP packages.
+export const archiveProgram = process.platform === "win32" ? "tar" : "bsdtar";
+
 export interface PackageInspection {
   path: string;
   fileName: string;
@@ -22,7 +25,7 @@ export interface PackageInspection {
 export async function inspectTakPackage(packagePath: string): Promise<PackageInspection> {
   packagePath = packagePath.trim().replace(/^"(.*)"$/, "$1");
   if (!(await stat(packagePath)).isFile()) throw new Error("Select a TAK Docker ZIP file, not a folder.");
-  const { stdout: listing } = await execFileAsync("tar", ["-tf", packagePath], { timeout: 30_000, windowsHide: true, maxBuffer: 16 * 1024 * 1024 });
+  const { stdout: listing } = await execFileAsync(archiveProgram, ["-tf", packagePath], { timeout: 30_000, windowsHide: true, maxBuffer: 16 * 1024 * 1024 });
   const entries = listing.split(/\r?\n/).filter(Boolean);
   if (entries.length === 0) throw new Error("The selected ZIP is empty");
   for (const entry of entries) {
@@ -33,7 +36,7 @@ export async function inspectTakPackage(packagePath: string): Promise<PackageIns
   }
   const versionEntry = entries.find((entry) => /(^|\/)tak\/version\.txt$/i.test(entry));
   if (!versionEntry) throw new Error("This is not a recognized TAK Server Docker package: tak/version.txt is missing");
-  const { stdout: versionText } = await execFileAsync("tar", ["-xOf", packagePath, versionEntry], {
+  const { stdout: versionText } = await execFileAsync(archiveProgram, ["-xOf", packagePath, versionEntry], {
     timeout: 30_000,
     windowsHide: true,
     maxBuffer: 1024 * 1024,

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0-alpha.0 - Ubuntu distribution preview
+
+- Add an Ubuntu amd64 `.deb` containing a verified Node.js runtime, locked production dependencies, an Applications launcher, and an explicit Docker access setup command.
+- Declare Ubuntu dependencies so `apt install ./package.deb` resolves Docker Engine, Compose, Buildx, Python, OpenSSL, and ZIP-capable libarchive tools.
+- Replace the Linux PowerShell path with native configuration and private enrollment helpers; retain the existing Windows scripts.
+- Store packaged Linux deployments in a private XDG user data directory, repair TAK shell execute bits, and return container-generated certificate ownership to the invoking user.
+- Offer allowlisted administrator identity and public CA downloads for manual Linux browser import.
+- Add Linux integration tests, cross-platform browser workflow coverage, and a Debian artifact smoke check. Full clean-Ubuntu TAK deployment and browser login remain pending.
+
 ## 0.3.1-alpha.0 - Fresh-machine database build fix
 
 - Replace the TAK 5.7 bundle's obsolete `postgres:15.1` build base with digest-pinned PostgreSQL 15.19 on Debian Bookworm, retaining PostGIS 3, Java 17, and TAK's PostgreSQL 15 data path. The old Bullseye PostgreSQL repository was archived and now makes fresh builds fail with apt exit 100.

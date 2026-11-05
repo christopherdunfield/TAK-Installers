@@ -7,6 +7,7 @@
 - The server certificate identity is the public hostname. Container names are independent runtime identifiers.
 - Admin UI access uses a client certificate. Importing a CA alone is not an administrator identity.
 - Windows administrator certificate installation uses .NET certificate APIs against `CurrentUser\My` and `CurrentUser\Root`. The private key is persisted for that user without requesting exportability; no machine-wide store or execution-policy change is required.
+- Ubuntu runs the wizard as the normal user, stores data under a private XDG directory, and uses an explicit sudo command for Docker-group access. Docker group membership grants administrator-equivalent access. Linux browser import uses session-authorized, allowlisted administrator PKCS#12 and public CA downloads; no CA private-key download is added to that route and system trust is not changed automatically.
 - Certificate validation checks for a private key and a CA basic-constraints extension before import. The `-ValidateOnly` script switch validates input without opening certificate stores for modification. Regression tests use temporary synthetic certificates outside the repository and remove them afterward.
 - Federation trust material is distinct from local client trust. Exposing federation ports does not establish trust or a connection.
 - Generated files are written with restrictive permissions where the host platform supports them.

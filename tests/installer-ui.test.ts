@@ -2,7 +2,7 @@ import { runInNewContext } from "node:vm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { installerHtml } from "../src/installer/ui.js";
 
-function startup(fetch: typeof globalThis.fetch, search = "") {
+function startup(fetch: typeof globalThis.fetch, search = "", platform: NodeJS.Platform = "win32") {
   const elements = new Map<string, any>();
   let retry: any;
   const getElement = (id: string) => {
@@ -13,7 +13,7 @@ function startup(fetch: typeof globalThis.fetch, search = "") {
         markup = value;
         if (id === "content") elements.delete("page-error");
       },
-      textContent: "", value: "", disabled: false, onclick: null,
+      textContent: "", value: "", disabled: false, onclick: null, style: {},
       after: (element: any) => { retry = element; },
       querySelector: () => null,
       insertBefore: (element: any) => elements.set(element.id, element),
@@ -21,7 +21,7 @@ function startup(fetch: typeof globalThis.fetch, search = "") {
     });
     return elements.get(id);
   };
-  const html = installerHtml("test-session-token");
+  const html = installerHtml("test-session-token", platform);
   const script = html.match(/<script>([\s\S]*?)<\/script>/)![1]!;
   runInNewContext(script, {
     document: {
@@ -37,6 +37,26 @@ function startup(fetch: typeof globalThis.fetch, search = "") {
 
 describe("installer startup", () => {
   afterEach(() => vi.useRealTimers());
+
+  it.each(["linux", "win32"] as const)("provides the appropriate browser certificate workflow on %s", async platform => {
+    const fetch = vi.fn(async () => ({ ok: true, json: async () => ({
+      id: "test-job", state: "succeeded", events: [], result: {
+        adminUrl: "https://localhost:8451", webtakUrl: "https://localhost:8443", clientConnection: "localhost:8089:ssl", artifacts: [],
+        credentials: { sharedCertificatePassword: "synthetic", users: [{ name: "testadmin", administrator: true, certificatePassword: "synthetic" }] },
+      },
+    }) }) as Response);
+    const page = startup(fetch, "?job=test-job", platform);
+    await vi.waitFor(() => expect(page.elements.get("deployActions").innerHTML).toContain("Private downloads"));
+    const html = page.elements.get("deployActions").innerHTML;
+    if (platform === "linux") {
+      expect(html).toContain("Download deployment CA");
+      expect(html).toContain("testadmin.p12?token=");
+      expect(html).not.toContain("Install for Chrome / Windows");
+    } else {
+      expect(html).toContain("Install for Chrome / Windows");
+      expect(html).not.toContain("Download deployment CA");
+    }
+  });
 
   it("ends a stalled readiness check and allows retry without reloading", async () => {
     vi.useFakeTimers();

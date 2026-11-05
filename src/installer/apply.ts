@@ -11,7 +11,7 @@ import { generateDockerBundle } from "../adapters/docker/generate.js";
 import type { InstallerRequest } from "./model.js";
 import { sanitizedRequest, toDeploymentSpec } from "./model.js";
 import type { PackageInspection } from "./system.js";
-import { portAvailability } from "./system.js";
+import { archiveProgram, portAvailability } from "./system.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -153,12 +153,12 @@ export class JobManager {
       }
       if (!inspection.supported) throw new Error(inspection.reason ?? "The selected TAK package is unsupported");
 
-      await mkdir(this.runtimeRoot, { recursive: true });
-      await mkdir(deploymentRoot);
+      await mkdir(this.runtimeRoot, { recursive: true, mode: 0o700 });
+      await mkdir(deploymentRoot, { mode: 0o700 });
       ownsDeployment = true;
       await mkdir(packageStage);
       this.event(job, "package", `Extracting ${inspection.fileName}`);
-      await this.command(job, "package", "tar", ["-xf", request.packagePath, "-C", packageStage], {}, secretValues);
+      await this.command(job, "package", archiveProgram, ["-xf", request.packagePath, "-C", packageStage], {}, secretValues);
       const extractedRoot = resolve(packageStage, inspection.rootDirectory);
       const takRoot = join(extractedRoot, "tak");
       await access(join(takRoot, "version.txt"));
@@ -182,14 +182,14 @@ export class JobManager {
       await this.command(
         job,
         "configuration",
-        process.platform === "win32" ? "powershell.exe" : "pwsh",
-        [
+        process.platform === "win32" ? "powershell.exe" : "python3",
+        process.platform === "win32" ? [
           "-NoProfile",
           "-File",
           join(this.repositoryRoot, "scripts", "prepare-core-config.ps1"),
           "-TakRoot",
           takRoot,
-        ],
+        ] : [join(this.repositoryRoot, "scripts", "linux-runtime.py"), "configure", takRoot],
         {
           TAK_INSTALLER_DATABASE_PASSWORD: databasePassword,
           TAK_INSTALLER_CERTIFICATE_PASSWORD: request.sharedCertificatePassword,
@@ -266,6 +266,11 @@ export class JobManager {
         secretValues,
       );
 
+      if (process.platform === "linux") {
+        // Certificates are created by container root on a native Linux bind mount.
+        await this.command(job, "certificates", "docker", ["exec", spec.names.takContainer, "chown", "-R",
+          `${process.getuid!()}:${process.getgid!()}`, "/opt/tak/certs/files"], {}, secretValues);
+      }
       const requiredCertificates = ["truststore-root.p12", "truststore-root.jks", "takserver.jks", "ca.pem", ...request.users.map(user => `${user.name}.p12`)];
       for (const file of requiredCertificates) {
         try { await access(join(takRoot, "certs", "files", file)); }
@@ -364,8 +369,10 @@ export class JobManager {
     await this.command(
       job,
       "artifacts",
-      process.platform === "win32" ? "powershell.exe" : "pwsh",
-      ["-NoProfile", "-File", join(this.repositoryRoot, "scripts", "create-local-enrollment-artifacts.ps1"), "-DeploymentRoot", deploymentRoot, "-TakPackageRoot", extractedRoot, "-ServerHost", request.serverIdentity, "-ClientPort", String(request.ports.clientTls), "-DeploymentName", request.deploymentName],
+      process.platform === "win32" ? "powershell.exe" : "python3",
+      process.platform === "win32"
+        ? ["-NoProfile", "-File", join(this.repositoryRoot, "scripts", "create-local-enrollment-artifacts.ps1"), "-DeploymentRoot", deploymentRoot, "-TakPackageRoot", extractedRoot, "-ServerHost", request.serverIdentity, "-ClientPort", String(request.ports.clientTls), "-DeploymentName", request.deploymentName]
+        : [join(this.repositoryRoot, "scripts", "linux-runtime.py"), "enrollment", deploymentRoot, extractedRoot, request.serverIdentity, String(request.ports.clientTls), request.deploymentName],
       artifactEnvironment,
       secretValues,
     );
@@ -576,4 +583,16 @@ export async function readArtifact(job: InstallJob, artifactName: string): Promi
   if (!artifact) throw new Error("Artifact not found");
   await access(artifact.downloadPath);
   return { path: artifact.downloadPath, name: artifact.name };
+}
+
+export async function readBrowserCertificate(job: InstallJob, fileName: string): Promise<string> {
+  if (job.state !== "succeeded" || !job.result) throw new Error("Certificates are not ready");
+  const allowed = ["ca.pem", ...job.result.credentials.users.filter(user => user.administrator).map(user => `${user.name}.p12`)];
+  if (!allowed.includes(fileName)) throw new Error("Browser certificate not found");
+  const record = JSON.parse(await readFile(join(job.result.deploymentDirectory, "installation.json"), "utf8")) as { inspection?: { rootDirectory?: string } };
+  const packageRoot = record.inspection?.rootDirectory;
+  if (!packageRoot || packageRoot.replaceAll("\\", "/").split("/").includes("..") || /^[/\\]|^[a-z]:/i.test(packageRoot)) throw new Error("Invalid package root in installation record");
+  const path = join(job.result.deploymentDirectory, "package", packageRoot, "tak", "certs", "files", fileName);
+  await access(path);
+  return path;
 }

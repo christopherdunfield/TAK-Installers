@@ -29,7 +29,7 @@ export function productionPackages(lock) {
     .map(([name, info]) => ({ path: name, version: info.version }));
 }
 
-export async function stageApplication(source, destination) {
+export async function stageApplication(source, destination, scripts = ['prepare-core-config.ps1', 'create-local-enrollment-artifacts.ps1', 'install-admin-certificate.ps1']) {
   await mkdir(join(destination, 'dist'), { recursive: true });
   await cp(join(source, 'dist', 'src'), join(destination, 'dist', 'src'), { recursive: true });
   await cp(join(source, 'dist', 'package.json'), join(destination, 'dist', 'package.json'));
@@ -39,7 +39,7 @@ export async function stageApplication(source, destination) {
   delete metadata.scripts;
   await writeFile(join(destination, 'package.json'), JSON.stringify(metadata, null, 2) + '\n');
   await mkdir(join(destination, 'scripts'));
-  for (const script of ['prepare-core-config.ps1', 'create-local-enrollment-artifacts.ps1', 'install-admin-certificate.ps1']) {
+  for (const script of scripts) {
     await cp(join(source, 'scripts', script), join(destination, 'scripts', script));
   }
   const lock = JSON.parse(await readFile(join(source, 'package-lock.json'), 'utf8'));

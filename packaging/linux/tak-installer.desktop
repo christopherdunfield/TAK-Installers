@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=TAK Installer
+Comment=Deploy a TAK Server Docker package using the local wizard
+Exec=/usr/bin/tak-installer
+Icon=utilities-terminal
+Terminal=true
+Categories=System;Utility;
+Keywords=TAK;Docker;Installer;

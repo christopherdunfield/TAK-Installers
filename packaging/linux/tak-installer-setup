@@ -1,0 +1,24 @@
+#!/bin/sh
+# Explicit administrator setup; the browser wizard always runs as the desktop user.
+set -eu
+if [ "$(id -u)" -ne 0 ]; then
+    exec sudo -- /usr/bin/tak-installer-setup "$@"
+fi
+target_user=${SUDO_USER:-}
+if [ -z "$target_user" ] || [ "$target_user" = root ]; then
+    echo 'Run tak-installer-setup from your normal user account (with sudo available).' >&2
+    exit 1
+fi
+if [ "$#" -ne 0 ]; then
+    echo 'Usage: tak-installer-setup' >&2
+    exit 1
+fi
+. /etc/os-release
+case "${ID}:${VERSION_ID}" in ubuntu:22.04|ubuntu:24.04|ubuntu:26.04) ;; *) echo 'Supported: Ubuntu 22.04, 24.04, or 26.04 LTS.' >&2; exit 1 ;; esac
+if ! systemctl is-active --quiet docker; then
+    systemctl enable --now docker
+fi
+getent group docker >/dev/null
+usermod -aG docker "$target_user"
+echo "Docker access configured for $target_user. Docker group membership grants administrator-equivalent access."
+echo 'Log out of Ubuntu and log back in, then launch TAK Installer from Applications or run tak-installer.'

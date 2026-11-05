@@ -44,6 +44,12 @@ Deployment failures retain a sanitized `first-failure.json` and `last-failure.js
 
 This path is release-specific evidence, not a universal TAK default. If TAK 5.6 or another release is selected, the package inspector must independently verify `version.txt`, both Dockerfiles, the database entrypoint, CoreConfig schema/example, certificate scripts, and the actual PostgreSQL data directory. A version adapter may then select the validated path. The installer must fail closed instead of applying 5.7 assumptions to a 5.6 bundle.
 
+## Ubuntu distribution boundary
+
+The Ubuntu package installs immutable application code and a checksum-verified private Node.js runtime under `/usr/lib/tak-installer`. Apt resolves native dependencies. The normal-user launcher verifies Docker access and Compose support, then places deployments under `${XDG_DATA_HOME:-$HOME/.local/share}/tak-installer`. An explicit sudo setup command starts native Docker when needed and grants the invoking user Docker-group access; it does not run the wizard as root or silently refresh the login session.
+
+Ubuntu uses `bsdtar` for the operator-supplied ZIP and Python's standard XML/ZIP libraries for CoreConfig and enrollment artifacts, with OpenSSL validating PKCS#12 passwords. The Windows path retains its validated PowerShell scripts. On native Linux bind mounts, the certificate-generation phase returns certificate-file ownership to the invoking UID/GID. Browser identity/CA import remains explicit; authorized download routes expose only the public CA and selected administrator identities, never arbitrary certificate-directory files.
+
 ## Lifecycle contract
 
 Every adapter implements the same conceptual operations:

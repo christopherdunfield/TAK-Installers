@@ -31,7 +31,7 @@ The standard TAK Server 5.7 Docker apply path is implemented in alpha. Backup/re
 
 ## Phase 3 - Guided installer
 
-The local Windows browser wizard is implemented in alpha. Native packaging, Linux usability polish, and configuration-only export remain planned.
+The local Windows browser wizard and Windows ZIP packaging are implemented in alpha. An Ubuntu amd64 `.deb` with native configuration and enrollment helpers has automated packaging/runtime coverage; clean-machine Linux deployment and browser validation remain pending. Configuration-only export remains planned.
 
 - Reuse the domain and adapter APIs in a non-technical wizard.
 - Package for Windows first, with Linux support retained.

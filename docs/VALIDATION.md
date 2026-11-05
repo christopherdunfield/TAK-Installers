@@ -1,5 +1,15 @@
 # Validation record
 
+## Ubuntu distribution preview - 0.4.0-alpha.0
+
+The Ubuntu amd64 package was built using `dpkg-deb` in an Ubuntu 26.04 WSL build environment. Windows-to-WSL build paths and temporary paths containing spaces were exercised. The Linux Node.js 24.18.0 archive was verified against its pinned official SHA-256 before staging. WSL is a build facility on this Windows workstation, not an Ubuntu recipient prerequisite.
+
+All 32 JavaScript/TypeScript tests passed, including Windows certificate validation, browser certificate download authorization, Linux/Windows completion UI, Debian version conversion, and Linux readiness checks. TypeScript checks and compilation passed. Five native Python integration tests on Ubuntu passed using temporary synthetic certificates: CoreConfig namespace/settings preservation, fixed internal ports, executable repair, private permissions, per-user passwords, enrollment archive layout, rejection of missing connectors or incorrect passwords, and secret-safe CLI errors.
+
+The extracted Debian payload passed its smoke check on Ubuntu 26.04: package metadata, root ownership and executable modes, runtime linkage, production license notices, private-artifact exclusions, bundled Node execution, launcher readiness, browser wizard startup, session-token enforcement, XDG data isolation, ZIP browsing/inspection, unsafe ZIP path rejection, real native configuration, and saved build-failure recovery. Docker commands were stubbed in this test; no TAK containers or existing deployments were changed. Apt's simulated installation resolved the declared dependencies without removals in this build environment. The launcher/setup shell syntax was checked without running privileged Docker setup.
+
+This is not a pristine Ubuntu desktop installation or an end-to-end TAK deployment result. Real Docker image builds through this native package, Linux bind-mount certificate ownership, Docker group session refresh, browser CA/identity import and administrator login, client enrollment, and installation on Ubuntu 22.04/24.04 remain operator validation items. The supported target list is Ubuntu 22.04/24.04/26.04 LTS amd64; package/runtime smoke evidence currently covers 26.04 only. Existing Windows operator validation remains scoped to the earlier package.
+
 ## Fresh-machine build correction - 0.3.1-alpha.0
 
 An external test reached the browser wizard after system preparation, then failed while building the database image. A later completion retry reported a missing `truststore-root.p12`; that was a secondary error because certificate generation had not started.

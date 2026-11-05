@@ -9,7 +9,7 @@ import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
 import { z } from "zod";
 import { buildPlan } from "../domain/plan.js";
-import { JobManager, readArtifact, type InstallJob } from "./apply.js";
+import { JobManager, readArtifact, readBrowserCertificate, type InstallJob } from "./apply.js";
 import { InstallerRequestSchema, toDeploymentSpec } from "./model.js";
 import { browsePackageDirectory } from "./package-browser.js";
 import {
@@ -28,6 +28,7 @@ const jobs = new JobManager(repositoryRoot, runtimeRoot);
 const execFileAsync = promisify(execFile);
 
 async function installAdministratorCertificate(job: InstallJob, userName: string) {
+  if (process.platform !== "win32") throw new Error("Download the administrator PKCS#12 identity and CA certificate, then import them using your browser certificate settings.");
   const effectiveUser = userInfo().username;
   const desktopUser = process.env.USERNAME;
   if (process.platform === "win32" && desktopUser && effectiveUser.toLowerCase() !== desktopUser.toLowerCase()) {
@@ -45,7 +46,7 @@ async function installAdministratorCertificate(job: InstallJob, userName: string
   if (!packageRoot) throw new Error("The package root is missing from the installation record");
   const certificates = join(job.result.deploymentDirectory, "package", packageRoot, "tak", "certs", "files");
   const { stdout } = await execFileAsync(
-    process.platform === "win32" ? "powershell.exe" : "pwsh",
+    "powershell.exe",
     [
       "-NoProfile",
       "-File",
@@ -209,6 +210,18 @@ const server = http.createServer(async (request, response) => {
       json(response, 200, await installAdministratorCertificate(job, input.userName));
       return;
     }
+    const browserCertificateMatch = url.pathname.match(/^\/api\/jobs\/([a-f0-9-]+)\/browser-certificates\/([^/]+)$/i);
+    if (request.method === "GET" && browserCertificateMatch) {
+      const job = jobs.get(browserCertificateMatch[1]!);
+      if (!job) throw new Error("Installation job not found");
+      const name = decodeURIComponent(browserCertificateMatch[2]!);
+      const path = await readBrowserCertificate(job, name);
+      securityHeaders(response);
+      response.setHeader("content-type", name.endsWith(".p12") ? "application/x-pkcs12" : "application/x-pem-file");
+      response.setHeader("content-disposition", `attachment; filename="${name}"`);
+      createReadStream(path).pipe(response);
+      return;
+    }
     const artifactMatch = url.pathname.match(/^\/api\/jobs\/([a-f0-9-]+)\/artifacts\/([^/]+)$/i);
     if (request.method === "GET" && artifactMatch) {
       const job = jobs.get(artifactMatch[1]!);
@@ -254,12 +267,14 @@ async function listen() {
   }
   process.stdout.write(`TAK Installer is ready at ${installerUrl}\n`);
   process.stdout.write("Keep this window open while the installer is running. Press Ctrl+C to stop it.\n");
-  if (process.platform === "win32" && process.env.TAK_INSTALLER_NO_BROWSER !== "1") {
-    const opener = spawn("powershell.exe", ["-NoProfile", "-Command", `Start-Process '${installerUrl}'`], {
+  if (process.env.TAK_INSTALLER_NO_BROWSER !== "1") {
+    const opener = spawn(process.platform === "win32" ? "powershell.exe" : "xdg-open",
+      process.platform === "win32" ? ["-NoProfile", "-Command", `Start-Process '${installerUrl}'`] : [installerUrl], {
       detached: true,
       stdio: "ignore",
       windowsHide: true,
     });
+    opener.on("error", () => process.stdout.write(`Open ${installerUrl} in your browser.\n`));
     opener.unref();
   }
 }

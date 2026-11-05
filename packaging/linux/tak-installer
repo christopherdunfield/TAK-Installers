@@ -1,0 +1,9 @@
+#!/bin/sh
+set -u
+/usr/lib/tak-installer/engine/node /usr/lib/tak-installer/launcher.cjs "$@"
+status=$?
+if [ "$status" -ne 0 ] && [ "$status" -ne 130 ] && [ -t 0 ]; then
+    printf '\nPress Enter to close this window...'
+    IFS= read -r reply || true
+fi
+exit "$status"

@@ -11,7 +11,7 @@ import { InstallerRequestSchema, sanitizedRequest } from "../src/installer/model
 vi.mock("node:child_process", async importOriginal => ({
   ...await importOriginal<typeof import("node:child_process")>(), spawn: vi.fn(),
 }));
-vi.mock("../src/installer/system.js", () => ({ portAvailability: async () => ({ 18089: true }) }));
+vi.mock("../src/installer/system.js", () => ({ archiveProgram: "tar", portAvailability: async () => ({ 18089: true }) }));
 
 const request = InstallerRequestSchema.parse({
   packagePath: "synthetic.zip", deploymentName: "tak-recovery-test", serverIdentity: "localhost", caName: "TEST-CA",

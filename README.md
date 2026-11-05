@@ -4,7 +4,7 @@ TAK Installer is a Docker-first guided installer for repeatable TAK Server insta
 
 ## Current milestone
 
-Version `0.3.1-alpha.0` packages the Windows installer and fixes fresh database builds and failure diagnostics. The operator confirmed the separate-machine workflow through system preparation, TAK deployment, administrator web login, and WinTAK ZIP enrollment. See the [changelog](CHANGELOG.md) and [validation record](docs/VALIDATION.md).
+Version `0.4.0-alpha.0` adds an Ubuntu amd64 `.deb` with a bundled runtime and native Linux configuration/enrollment helpers. The Ubuntu package has automated runtime and packaging checks; a clean-machine TAK deployment remains pending. The Windows `0.3.1-alpha.0` package has an operator-confirmed separate-machine workflow through system preparation, TAK deployment, administrator web login, and WinTAK ZIP enrollment. See the [changelog](CHANGELOG.md) and [validation record](docs/VALIDATION.md).
 
 The current Windows milestone provides:
 
@@ -26,6 +26,8 @@ On November 4, 2026, the operator confirmed a successful TAK 5.7 Docker deployme
 ## Quick start
 
 For recipients, use the Windows x64 ZIP: extract it and double-click **Start TAK Installer.cmd**. The package includes Node.js and application dependencies, handles missing WSL/Docker prerequisites, and opens the wizard when Docker is ready. See [Windows distribution](docs/WINDOWS_PACKAGE.md) for build instructions, private-data location, and validation limits.
+
+For Ubuntu 22.04, 24.04, or 26.04 LTS on amd64, install the `.deb` with `sudo apt install ./tak-installer_0.4.0~alpha.0-1_amd64.deb`. On a new Docker installation, run `tak-installer-setup`, log out and back in, then choose **TAK Installer** in Applications or run `tak-installer`. See [Ubuntu distribution](docs/UBUNTU_PACKAGE.md). Ubuntu uses native Docker Engine; its package does not require WSL, npm, or PowerShell.
 
 For development from source on Windows:
 
@@ -57,7 +59,8 @@ Generated and applied runtime material is kept under the ignored `runtime/` dire
 1. Docker plan and bundle generation — implemented.
 2. Docker apply, readiness checks, certificate generation, admin promotion, and enrollment packaging for standard TAK 5.7 — implemented.
 3. Guided local Windows browser wizard — implemented in alpha.
-4. Azure deployment adapter.
-5. Federation Hub package and workload adapter.
+4. Ubuntu `.deb` and native Linux wizard workflow — automated checks complete; clean-machine operator validation pending.
+5. Azure deployment adapter.
+6. Federation Hub package and workload adapter.
 
 See [Product specification](docs/PRODUCT_SPEC.md), [Architecture](docs/ARCHITECTURE.md), and [Roadmap](docs/ROADMAP.md).
