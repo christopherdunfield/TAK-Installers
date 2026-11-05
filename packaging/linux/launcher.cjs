@@ -12,6 +12,15 @@ function composeReady(version) {
   const match = String(version).trim().match(/^v?(\d+)\.(\d+)\.(\d+)/);
   return Boolean(match && (+match[1] > 2 || (+match[1] === 2 && +match[2] >= 17)));
 }
+function validateArchitecture(platform, architecture, target) {
+  const supported = { amd64: 'x64', arm64: 'arm64' };
+  if (!Object.hasOwn(supported, target.architecture) || target.nodeArchitecture !== supported[target.architecture]) {
+    throw new Error('Invalid package architecture metadata. Reinstall the correct package.');
+  }
+  if (platform !== 'linux' || architecture !== target.nodeArchitecture) {
+    throw new Error(`This package requires Ubuntu ${target.architecture}. Install the package that matches your operating system architecture.`);
+  }
+}
 function prerequisites(run = (program, args) => spawnSync(program, args, { encoding: 'utf8', timeout: 15000 })) {
   for (const [program, args] of [['python3', ['--version']], ['openssl', ['version']], ['bsdtar', ['--version']]]) {
     if (run(program, args).status !== 0) throw new Error(`Missing ${program}. Reinstall the package with sudo apt install ./tak-installer_*.deb.`);
@@ -24,7 +33,7 @@ function prerequisites(run = (program, args) => spawnSync(program, args, { encod
   if (compose.status !== 0 || !composeReady(compose.stdout)) throw new Error('Docker Compose 2.17 or later is required. Install docker-compose-v2 or docker-compose-plugin.');
 }
 function main() {
-  if (process.platform !== 'linux' || process.arch !== 'x64') throw new Error('This package requires Ubuntu amd64.');
+  validateArchitecture(process.platform, process.arch, JSON.parse(readFileSync(join(__dirname, 'target.json'), 'utf8')));
   if (process.getuid() === 0) throw new Error('Launch tak-installer as your normal user, without sudo. Use tak-installer-setup for Docker access.');
   const os = readFileSync('/etc/os-release', 'utf8');
   if (!/^ID=ubuntu$/m.test(os) || !/^VERSION_ID="?(22\.04|24\.04|26\.04)"?$/m.test(os)) throw new Error('Supported: Ubuntu 22.04, 24.04, or 26.04 LTS.');
@@ -44,7 +53,7 @@ function main() {
   child.once('error', error => { console.error(error.message); process.exitCode = 1; });
   child.once('exit', code => { process.exitCode = code ?? 1; });
 }
-module.exports = { composeReady, dataDirectory, prerequisites };
+module.exports = { composeReady, dataDirectory, prerequisites, validateArchitecture };
 if (require.main === module) {
   try { main(); } catch (error) { console.error(error.message); process.exitCode = 1; }
 }

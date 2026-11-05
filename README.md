@@ -4,7 +4,7 @@ TAK Installer is a Docker-first guided installer for repeatable TAK Server insta
 
 ## Current milestone
 
-Version `0.4.0-alpha.0` adds an Ubuntu amd64 `.deb` with a bundled runtime and native Linux configuration/enrollment helpers. The Ubuntu package has automated runtime and packaging checks; a clean-machine TAK deployment remains pending. The Windows `0.3.1-alpha.0` package has an operator-confirmed separate-machine workflow through system preparation, TAK deployment, administrator web login, and WinTAK ZIP enrollment. See the [changelog](CHANGELOG.md) and [validation record](docs/VALIDATION.md).
+Version `0.4.1-alpha.0` adds an ARM64 Ubuntu package for Pi installer testing, alongside the amd64 laptop build. The laptop checkpoint is saved on `feature/ubuntu-deb`; current ARM work is on `feature/arm64-testing`. Clean-machine Linux deployment results remain pending. The Windows `0.3.1-alpha.0` package has an operator-confirmed separate-machine workflow through system preparation, TAK deployment, administrator web login, and WinTAK ZIP enrollment. See the [changelog](CHANGELOG.md), [ARM64 test guide](docs/ARM64_TESTING.md), and [validation record](docs/VALIDATION.md).
 
 The current Windows milestone provides:
 
@@ -27,7 +27,9 @@ On November 4, 2026, the operator confirmed a successful TAK 5.7 Docker deployme
 
 For recipients, use the Windows x64 ZIP: extract it and double-click **Start TAK Installer.cmd**. The package includes Node.js and application dependencies, handles missing WSL/Docker prerequisites, and opens the wizard when Docker is ready. See [Windows distribution](docs/WINDOWS_PACKAGE.md) for build instructions, private-data location, and validation limits.
 
-For Ubuntu 22.04, 24.04, or 26.04 LTS on amd64, install the `.deb` with `sudo apt install ./tak-installer_0.4.0~alpha.0-1_amd64.deb`. On a new Docker installation, run `tak-installer-setup`, log out and back in, then choose **TAK Installer** in Applications or run `tak-installer`. See [Ubuntu distribution](docs/UBUNTU_PACKAGE.md). Ubuntu uses native Docker Engine; its package does not require WSL, npm, or PowerShell.
+For Ubuntu 22.04, 24.04, or 26.04 LTS on amd64, install the `.deb` with `sudo apt install ./tak-installer_0.4.1~alpha.0-1_amd64.deb`. On a new Docker installation, run `tak-installer-setup`, log out and back in, then choose **TAK Installer** in Applications or run `tak-installer`. See [Ubuntu distribution](docs/UBUNTU_PACKAGE.md). Ubuntu uses native Docker Engine; its package does not require WSL, npm, or PowerShell.
+
+For the current ARM64 Pi test build on 64-bit Ubuntu, use `tak-installer_0.4.1~alpha.0-1_arm64.deb` and follow the [ARM64 test guide](docs/ARM64_TESTING.md). Raspberry Pi OS and 32-bit installations are not enabled in this package.
 
 For development from source on Windows:
 

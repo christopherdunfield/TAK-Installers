@@ -1,6 +1,6 @@
 {
   "name": "tak-installer",
-  "version": "0.4.0-alpha.0",
+  "version": "0.4.1-alpha.0",
   "private": true,
   "description": "Docker-first, multi-platform TAK Server deployment planner and installer.",
   "type": "module",
@@ -15,7 +15,8 @@
     "cli": "npm run build --silent && node dist/src/cli.js",
     "installer": "npm run build --silent && node dist/src/installer/server.js",
     "package:windows": "npm run build && node tools/package-windows.mjs",
-    "package:deb": "npm run build && node tools/package-deb.mjs"
+    "package:deb": "npm run build && node tools/package-deb.mjs",
+    "package:deb:arm64": "npm run build && node tools/package-deb.mjs --arch arm64"
   },
   "dependencies": {
     "yaml": "^2.8.1",

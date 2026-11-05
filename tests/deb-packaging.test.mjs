@@ -1,7 +1,21 @@
 import { expect, it } from 'vitest';
 import { join } from 'node:path';
-import { debianVersion } from '../tools/package-deb.mjs';
+import { debianVersion, targetRuntime } from '../tools/package-deb.mjs';
 import launcher from '../packaging/linux/launcher.cjs';
+
+it('pairs each package architecture with its verified runtime and rejects mismatches', () => {
+  for (const [architecture, nodeArchitecture] of [['amd64', 'x64'], ['arm64', 'arm64']]) {
+    const runtime = targetRuntime(architecture);
+    expect(runtime.nodeArchitecture).toBe(nodeArchitecture);
+    expect(runtime.archive).toContain(`linux-${nodeArchitecture}.tar.xz`);
+    expect(runtime.sha256).toMatch(/^[a-f0-9]{64}$/);
+    expect(() => launcher.validateArchitecture('linux', nodeArchitecture, { architecture, nodeArchitecture })).not.toThrow();
+    expect(() => launcher.validateArchitecture('linux', nodeArchitecture === 'x64' ? 'arm64' : 'x64', { architecture, nodeArchitecture })).toThrow(/requires Ubuntu/);
+  }
+  expect(() => targetRuntime('armhf')).toThrow(/Supported/);
+  expect(() => targetRuntime('__proto__')).toThrow(/Supported/);
+  expect(() => launcher.validateArchitecture('linux', 'arm64', { architecture: 'amd64', nodeArchitecture: 'arm64' })).toThrow(/metadata/);
+});
 
 it('orders the Debian alpha before the stable release', () => {
   expect(debianVersion('0.4.0-alpha.0')).toBe('0.4.0~alpha.0-1');

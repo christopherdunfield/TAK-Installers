@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Extract and exercise the Debian payload without installing it or changing Docker."""
 import json
+import argparse
 import os
 from pathlib import Path
 import re
@@ -24,10 +25,11 @@ def run(*args, **kwargs):
     return subprocess.check_output(args, text=True, timeout=60, **kwargs).strip()
 
 
-def smoke(deb):
+def smoke(deb, metadata_only=False):
     assert os.getuid() != 0, "Run this smoke test as a normal Linux user"
     assert run("dpkg-deb", "-f", str(deb), "Package") == "tak-installer"
-    assert run("dpkg-deb", "-f", str(deb), "Architecture") == "amd64"
+    architecture = run("dpkg-deb", "-f", str(deb), "Architecture")
+    assert architecture in ["amd64", "arm64"]
     dependencies = run("dpkg-deb", "-f", str(deb), "Depends")
     for name in ["python3", "libarchive-tools", "docker.io | docker-ce", "docker-compose-v2", "docker-buildx"]:
         assert name in dependencies
@@ -55,7 +57,19 @@ def smoke(deb):
         run("dpkg-deb", "-x", str(deb), str(extracted))
         lib = extracted / "usr" / "lib" / "tak-installer"
         node = lib / "engine" / "node"
-        assert run(str(node), "--version") == "v24.18.0"
+        target = json.loads((lib / "target.json").read_text())
+        assert target["architecture"] == architecture
+        assert target["nodeArchitecture"] == {"amd64": "x64", "arm64": "arm64"}[architecture]
+        with node.open("rb") as binary:
+            header = binary.read(20)
+        assert header[:6] == b"\x7fELF\x02\x01", "Expected a 64-bit little-endian ELF runtime"
+        assert int.from_bytes(header[18:20], "little") == {"amd64": 62, "arm64": 183}[architecture]
+        if metadata_only:
+            print(json.dumps({"package": deb.name, "architecture": architecture, "metadata": "passed", "payloadFiles": len(files),
+                              "runtimeExecuted": False, "scope": "metadata, ELF architecture, root ownership, executable modes, licenses, private-artifact exclusions; runtime and Docker not executed"}))
+            return
+        assert run("dpkg", "--print-architecture") == architecture, "Run on matching hardware or use --metadata-only for a structural check"
+        assert run(str(node), "--version") == "v" + target["nodeVersion"]
         assert "not found" not in run("ldd", str(node))
         fake_bin = directory / "test-bin"
         fake_bin.mkdir()
@@ -168,9 +182,13 @@ esac
                     except subprocess.TimeoutExpired:
                         os.killpg(process.pid, signal.SIGKILL)
                         process.wait(timeout=10)
-    print(json.dumps({"package": deb.name, "smoke": "passed", "payloadFiles": len(files),
+    print(json.dumps({"package": deb.name, "architecture": architecture, "smoke": "passed", "payloadFiles": len(files),
                       "scope": "metadata, ownership, dependencies, runtime, launcher, wizard, API token, XDG isolation, ZIP inspection, native configuration and failure recovery; Docker is stubbed"}))
 
 
 if __name__ == "__main__":
-    smoke(Path(sys.argv[1]).resolve())
+    parser = argparse.ArgumentParser()
+    parser.add_argument("deb")
+    parser.add_argument("--metadata-only", action="store_true")
+    args = parser.parse_args()
+    smoke(Path(args.deb).resolve(), args.metadata_only)

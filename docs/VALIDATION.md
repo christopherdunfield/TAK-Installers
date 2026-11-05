@@ -1,5 +1,17 @@
 # Validation record
 
+## ARM64 installer preview - 0.4.1-alpha.0 - November 5, 2026
+
+The Ubuntu laptop checkpoint is saved at commit `6e6d507` on `feature/ubuntu-deb`; ARM work branches from it on `feature/arm64-testing`. The operator confirmed the immediate test target is 64-bit Ubuntu on the Pi. No Raspberry Pi OS or 32-bit target was enabled.
+
+All 33 application tests and TypeScript checks passed. Added coverage pairs each Debian architecture with its correct Node runtime and rejects unsupported targets or inconsistent target metadata. The ARM64 Node.js 24.18.0 archive matched its pinned SHA-256 from the official release checksum list. The ARM Debian package passed structural checks for `Architecture: arm64`, the actual ELF AArch64 binary, target metadata, ownership, executable modes, license notices, and exclusions for private/generated artifacts.
+
+The updated builder also produced an amd64 `0.4.1-alpha.0` package, which passed the full Ubuntu payload smoke check, including the actual launcher handoff, native configuration, and failure recovery against stub Docker commands. The original amd64 `0.4.0-alpha.0` package remains available separately for the deferred laptop test.
+
+Using QEMU user emulation on the amd64 Ubuntu 26.04 build environment, the packaged ARM64 Node reported `linux`, `arm64`, and version `v24.18.0`. Its packaged launcher passed `--check-only` against stub Docker commands. The actual ARM Node then directly started the packaged wizard server, rendered the Linux UI, rejected unauthorized API requests, and completed authorized readiness requests. This did not test the full launcher's child-process handoff or a real Docker deployment on ARM.
+
+Read-only Docker registry inspection confirmed that the existing pinned PostgreSQL digest is a multi-platform index containing an ARM64/v8 image and that `eclipse-temurin:17-jammy`, used by the supplied TAK package, has an ARM64/v8 variant. No container base references were changed and no forced x86 emulation was added. Native Pi installation, Docker dependency setup, full launcher handoff, TAK deployment, browser login, and client enrollment remain pending the operator test.
+
 ## Ubuntu distribution preview - 0.4.0-alpha.0
 
 The Ubuntu amd64 package was built using `dpkg-deb` in an Ubuntu 26.04 WSL build environment. Windows-to-WSL build paths and temporary paths containing spaces were exercised. The Linux Node.js 24.18.0 archive was verified against its pinned official SHA-256 before staging. WSL is a build facility on this Windows workstation, not an Ubuntu recipient prerequisite.

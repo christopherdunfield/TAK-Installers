@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.1-alpha.0 - ARM64 installer testing
+
+- Add an explicit `arm64` Debian build with a separately verified ARM64 Node.js runtime while retaining `amd64` builds.
+- Record package target metadata and validate the runtime architecture at launch; reject unsupported `armhf` targets.
+- Make package smoke checks architecture-aware, including validation of the actual ELF binary and a clearly labeled metadata-only mode for cross-built packages.
+- Document Pi testing on 64-bit Ubuntu and verify ARM64 availability in the existing PostgreSQL image index and TAK Java base image.
+- Preserve the laptop preview on `feature/ubuntu-deb`; the Pi deployment result is pending operator testing.
+
 ## 0.4.0-alpha.0 - Ubuntu distribution preview
 
 - Add an Ubuntu amd64 `.deb` containing a verified Node.js runtime, locked production dependencies, an Applications launcher, and an explicit Docker access setup command.
