@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0-alpha.3
+
+- Allow all stable 5.x minors from 5.6 onward. Keep 6.x and later available for inspection only pending compatibility review.
+
 ## 0.5.0-alpha.2
 
 - Accept standard Docker releases from TAK 5.6 onward. Inspect the database image and matching storage path for releases outside 5.7.

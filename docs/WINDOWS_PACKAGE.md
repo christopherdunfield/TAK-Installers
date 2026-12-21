@@ -8,7 +8,7 @@ The launcher verifies the extracted payload, checks the Docker Linux engine, and
 
 Docker Desktop is downloaded from its official endpoint when missing, and its Authenticode status and Docker publisher are checked before execution. The official installer and first-run screens handle the recipient's approval and agreement. Docker licensing and organizational approval remain the recipient's responsibility.
 
-Internet is required for missing prerequisites and image builds. The recipient supplies a legitimately obtained standard TAK Server Docker package (5.6 or later, subject to package layout checks). TAK software is never redistributed in the tool ZIP.
+Internet is required for missing prerequisites and image builds. The recipient supplies a legitimately obtained standard TAK Server Docker package (5.x starting at 5.6, subject to layout checks. TAK 6.x and later are inspection only). TAK software is never redistributed in the tool ZIP.
 
 ## Contents and private data
 

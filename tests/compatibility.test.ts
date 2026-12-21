@@ -5,8 +5,11 @@ describe("standard Docker compatibility", () => {
   it.each(["5.7", "5.7.0-RELEASE-60", "5.7-RELEASE-32"])("retains baseline %s", version => {
     expect(releaseTrack(version)).toBe("baseline");
   });
-  it.each(["5.6", "5.6-RELEASE-57", "6.0", "6.7", "5.8-RELEASE-1", "5.9.0-RELEASE-10", "5.10"])("evaluates %s", version => {
+  it.each(["5.6", "5.6-RELEASE-57", "5.12", "5.123.4-RELEASE-2", "5.8-RELEASE-1", "5.9.0-RELEASE-10", "5.10"])("evaluates %s", version => {
     expect(releaseTrack(version)).toBe("evaluation");
+  });
+  it.each(["6.0", "6.7", "6.12.0-RELEASE-2", "7.0"])("requires review of %s", version => {
+    expect(releaseTrack(version)).toBe("review");
   });
   it.each(["4.99", "5.5.99-RELEASE-1", "5.9-RC-1", "5.7junk", "5.7.0-RELEASE-1/"])("blocks %s", version => {
     expect(releaseTrack(version)).toBe("blocked");

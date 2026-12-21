@@ -71,7 +71,7 @@ describe("Docker bundle generation", () => {
     }
   });
 
-  it.each(["5.6-RELEASE-57", "5.9-RELEASE-1", "6.0"])("uses inspected storage and the supplied recipe for %s", async version => {
+  it.each(["5.6-RELEASE-57", "5.9-RELEASE-1", "5.12", "5.100"])("uses inspected storage and the supplied recipe for %s", async version => {
     const spec = dockerSpec(version);
     const plan = buildPlan(spec);
     expect(plan.warnings.some(w => w.code === "TAK_DOCKER_EVALUATION_ONLY")).toBe(true);
@@ -87,6 +87,13 @@ describe("Docker bundle generation", () => {
     } finally {
       await rm(output, { recursive: true, force: true });
     }
+  });
+
+  it("blocks a new major even with matching storage", async () => {
+    const spec = dockerSpec("6.0-RELEASE-1");
+    await expect(generateDockerBundle(spec, buildPlan(spec), "unused", {
+      major: 16, dataDirectory: "/var/lib/postgresql/16/main",
+    })).rejects.toThrow("compatibility review");
   });
 
   it("rejects releases below 5.6", async () => {

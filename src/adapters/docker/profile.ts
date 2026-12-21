@@ -18,14 +18,17 @@ USER root
 ENTRYPOINT ["/opt/tak/db-utils/configureInDocker.sh"]
 `;
 
+export const majorReview = "TAK 6.x and later require a compatibility review before deployment.";
+
 // Only 5.7 uses the replacement database image. Inspect other packages individually.
-export function releaseTrack(version: string): "baseline" | "evaluation" | "blocked" {
+export function releaseTrack(version: string): "baseline" | "evaluation" | "review" | "blocked" {
   const match = /^(0|[1-9]\d*)\.(0|[1-9]\d*)(?:\.\d+)?(?:-RELEASE(?:-\d+)?)?$/i.exec(version);
   if (!match) return "blocked";
   const major = Number(match[1]);
   const minor = Number(match[2]);
-  if (major < 5 || (major === 5 && minor < 6)) return "blocked";
-  return major === 5 && minor === 7 ? "baseline" : "evaluation";
+  if (major > 5) return "review";
+  if (major < 5 || minor < 6) return "blocked";
+  return minor === 7 ? "baseline" : "evaluation";
 }
 
 export interface DatabaseLayout {

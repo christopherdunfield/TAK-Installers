@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import YAML from "yaml";
 import type { DeploymentSpec } from "../../domain/spec.js";
 import type { DeploymentPlan } from "../../domain/plan.js";
-import { releaseTrack, type DatabaseLayout, TAK57_DATABASE_DOCKERFILE, TAK57_DATABASE_IMAGE } from "./profile.js";
+import { majorReview, releaseTrack, type DatabaseLayout, TAK57_DATABASE_DOCKERFILE, TAK57_DATABASE_IMAGE } from "./profile.js";
 
 function quoteShell(value: string): string {
   return `'${value.replaceAll("'", "'\\''")}'`;
@@ -15,6 +15,7 @@ function secretEnvironmentSuffix(userName: string): string {
 
 export async function generateDockerBundle(spec: DeploymentSpec, plan: DeploymentPlan, outputDirectory: string, inspected?: DatabaseLayout): Promise<void> {
   const track = releaseTrack(spec.release.version);
+  if (track === "review") throw new Error(majorReview);
   if (track === "blocked" || spec.release.packageFamily !== "standard-docker") {
     throw new Error(`TAK ${spec.release.version} does not have a validated Docker compatibility profile for this package family.`);
   }

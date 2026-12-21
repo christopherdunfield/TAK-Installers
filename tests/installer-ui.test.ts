@@ -129,7 +129,7 @@ describe("installer startup", () => {
       if (path === "/api/package/browse") return { directory: "C:/packages", parentDirectory: "C:/", entries: [] };
       if (path === "/api/package/inspect") return {
         path: "C:/packages/example.zip", version: "5.5", supported: false,
-        reason: "TAK Server 5.6 or later is required", entryCount: 99, sha256: "synthetic-hash",
+        reason: "Select TAK Server 5.x starting at 5.6.", entryCount: 99, sha256: "synthetic-hash",
       };
       return [];
     } }) as Response);

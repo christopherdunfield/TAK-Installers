@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { generateDockerBundle } from "./adapters/docker/generate.js";
 import { inspectTakPackage } from "./installer/system.js";
-import { releaseTrack } from "./adapters/docker/profile.js";
+import { majorReview, releaseTrack } from "./adapters/docker/profile.js";
 import { buildPlan } from "./domain/plan.js";
 import { DeploymentSpecSchema } from "./domain/spec.js";
 
@@ -31,7 +31,8 @@ async function main(): Promise<void> {
   const spec = await loadSpec(specPath);
   let database;
   const track = releaseTrack(spec.release.version);
-  if (track === "blocked") throw new Error("TAK Server 5.6 or later is required.");
+  if (track === "review") throw new Error(majorReview);
+  if (track === "blocked") throw new Error("Select TAK Server 5.x starting at 5.6.");
   if (track === "evaluation") {
     const inspection = await inspectTakPackage(spec.release.packagePath);
     if (!inspection.supported) throw new Error(inspection.reason);

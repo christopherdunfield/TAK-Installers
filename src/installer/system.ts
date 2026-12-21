@@ -6,7 +6,7 @@ import { basename } from "node:path";
 import { promisify } from "node:util";
 import { execFile } from "node:child_process";
 
-import { checkConnectors, inspectDatabase, releaseTrack, type DatabaseLayout } from "../adapters/docker/profile.js";
+import { checkConnectors, inspectDatabase, majorReview, releaseTrack, type DatabaseLayout } from "../adapters/docker/profile.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -64,8 +64,8 @@ export async function inspectTakPackage(packagePath: string): Promise<PackageIns
   try {
     for (const name of ["docker/Dockerfile.takserver", "docker/Dockerfile.takserver-db",
       "tak/CoreConfig.example.xml", "tak/certs/makeRootCa.sh", "tak/certs/makeCert.sh"]) required(name);
-    if (track === "blocked") reason = "Select a standard TAK Server Docker release, version 5.6 or later.";
-    if (track === "evaluation") {
+    if (track === "blocked") reason = "Select a standard TAK Server Docker release, version 5.6 or later within 5.x.";
+    if (track === "evaluation" || track === "review") {
       required("tak/utils/UserManager.jar");
       const [recipe, bootstrap, xml] = await Promise.all([
         read("docker/Dockerfile.takserver-db"), read("tak/db-utils/configureInDocker.sh"), read("tak/CoreConfig.example.xml"),
@@ -76,6 +76,7 @@ export async function inspectTakPackage(packagePath: string): Promise<PackageIns
   } catch (error) {
     reason = error instanceof Error ? error.message : "Package compatibility check failed";
   }
+  if (track === "review") reason = reason ? majorReview + " " + reason : majorReview;
   return {
     path: packagePath,
     fileName: basename(packagePath),
