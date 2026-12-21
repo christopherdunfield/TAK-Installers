@@ -6,6 +6,8 @@ import { basename } from "node:path";
 import { promisify } from "node:util";
 import { execFile } from "node:child_process";
 
+import { checkConnectors, inspectDatabase, releaseTrack, type DatabaseLayout } from "../adapters/docker/profile.js";
+
 const execFileAsync = promisify(execFile);
 
 // Windows ships libarchive tar; Ubuntu's GNU tar cannot inspect ZIP packages.
@@ -18,6 +20,8 @@ export interface PackageInspection {
   sha256: string;
   supported: boolean;
   reason?: string;
+  database?: DatabaseLayout;
+  evaluation?: boolean;
   rootDirectory: string;
   entryCount: number;
 }
@@ -28,41 +32,59 @@ export async function inspectTakPackage(packagePath: string): Promise<PackageIns
   const { stdout: listing } = await execFileAsync(archiveProgram, ["-tf", packagePath], { timeout: 30_000, windowsHide: true, maxBuffer: 16 * 1024 * 1024 });
   const entries = listing.split(/\r?\n/).filter(Boolean);
   if (entries.length === 0) throw new Error("The selected ZIP is empty");
+  const files = new Map<string, string>();
   for (const entry of entries) {
-    const normalized = entry.replaceAll("\\", "/");
-    if (normalized.startsWith("/") || normalized.split("/").includes("..")) {
+    const name = entry.replace(/^\.\//, "");
+    if (/^(?:\/|[a-z]:|-)/i.test(name) || name.includes("\\") || name.split("/").includes("..")) {
       throw new Error(`Unsafe archive entry detected: ${entry}`);
     }
+    if (!name || name.endsWith("/")) continue;
+    if (files.has(name)) throw new Error(`Duplicate package entry: ${name}`);
+    files.set(name, entry);
   }
-  const versionEntry = entries.find((entry) => /(^|\/)tak\/version\.txt$/i.test(entry));
-  if (!versionEntry) throw new Error("This is not a recognized TAK Server Docker package: tak/version.txt is missing");
-  const { stdout: versionText } = await execFileAsync(archiveProgram, ["-xOf", packagePath, versionEntry], {
-    timeout: 30_000,
-    windowsHide: true,
-    maxBuffer: 1024 * 1024,
-  });
-  const version = versionText.trim();
-  const required = [
-    /(^|\/)docker\/Dockerfile\.takserver$/i,
-    /(^|\/)docker\/Dockerfile\.takserver-db$/i,
-    /(^|\/)tak\/CoreConfig\.example\.xml$/i,
-    /(^|\/)tak\/certs\/makeRootCa\.sh$/i,
-    /(^|\/)tak\/certs\/makeCert\.sh$/i,
-  ];
-  for (const pattern of required) {
-    if (!entries.some((entry) => pattern.test(entry))) {
-      throw new Error(`The selected package is missing required content matching ${pattern.source}`);
+  const versions = [...files.keys()].filter(name => /(^|\/)tak\/version\.txt$/.test(name));
+  if (versions.length !== 1) throw new Error("Expected exactly one tak/version.txt in a standard TAK Docker package");
+  const prefix = versions[0]!.slice(0, -"tak/version.txt".length);
+  const rootDirectory = prefix.slice(0, -1) || ".";
+  const required = (relative: string) => {
+    const entry = files.get(prefix + relative);
+    if (!entry) throw new Error("The selected package is missing " + relative + " under its release directory");
+    return entry;
+  };
+  async function read(relative: string) {
+    const { stdout } = await execFileAsync(archiveProgram, ["-xOf", packagePath, required(relative)], {
+      timeout: 30_000, windowsHide: true, maxBuffer: 2 * 1024 * 1024,
+    });
+    return stdout.trim();
+  }
+  const version = await read("tak/version.txt");
+  const track = releaseTrack(version);
+  let reason: string | undefined;
+  let database: DatabaseLayout | undefined;
+  try {
+    for (const name of ["docker/Dockerfile.takserver", "docker/Dockerfile.takserver-db",
+      "tak/CoreConfig.example.xml", "tak/certs/makeRootCa.sh", "tak/certs/makeCert.sh"]) required(name);
+    if (track === "blocked") reason = "Expected a standard TAK 5.7 or later 5.x release. Other versions require their own Docker profile.";
+    if (track === "evaluation") {
+      required("tak/utils/UserManager.jar");
+      const [recipe, bootstrap, xml] = await Promise.all([
+        read("docker/Dockerfile.takserver-db"), read("tak/db-utils/configureInDocker.sh"), read("tak/CoreConfig.example.xml"),
+      ]);
+      checkConnectors(xml);
+      database = inspectDatabase(recipe, bootstrap);
     }
+  } catch (error) {
+    reason = error instanceof Error ? error.message : "Package compatibility check failed";
   }
-  const rootDirectory = versionEntry.replace(/\/tak\/version\.txt$/i, "");
-  const supported = /^5\.7(?:\.|-|$)/.test(version);
   return {
     path: packagePath,
     fileName: basename(packagePath),
     version,
     sha256: await sha256File(packagePath),
-    supported,
-    ...(supported ? {} : { reason: `TAK ${version} is detected, but only the validated TAK 5.7 Docker profile can apply.` }),
+    supported: !reason,
+    evaluation: track === "evaluation",
+    ...(database ? { database } : {}),
+    ...(reason ? { reason } : {}),
     rootDirectory,
     entryCount: entries.length,
   };

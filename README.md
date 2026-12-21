@@ -2,14 +2,22 @@
 
 TAK Installer is a Docker-first guided installer for repeatable TAK Server installations. An operator can select a TAK package, ports, resource limits, deployment identity, users, administrators, and certificate passwords from a local browser wizard.
 
-## Current milestone
+## Release compatibility
+
+Version `0.5.0-alpha.0` keeps the tested 5.7 Docker path and adds an evaluation path for newer standard 5.x releases, including 5.8 and 5.9. Drag each official ZIP onto **Inspect TAK ZIP.cmd** in the extracted Windows build, or run `npm run cli -- inspect "/path/to/package.zip"`. Inspection does not launch Docker. Check the reported digest against the distributor’s checksum when available.
+
+Newer packages must include the server and database Dockerfiles, certificate scripts, UserManager, network connectors and a recognizable PostgreSQL 15–17 data directory in configureInDocker.sh matching the postgres image. The installer uses the package database Dockerfile for these releases. Newer CLI plan and generate commands need the actual ZIP and exact version. Unknown layouts, earlier minors and new major releases are blocked. Use separate test directories and ports for each version. Never attach an existing database volume to a different release.
+
+No real 5.8 or 5.9 deployment has been verified. Check database persistence after a restart, authenticated administrator access, enrollment and a live CoT message before relying on a new release.
+
+## Previous milestone
 
 Version `0.4.1-alpha.0` adds an ARM64 Ubuntu package for Pi installer testing, alongside the amd64 laptop build. The laptop checkpoint is saved on `feature/ubuntu-deb`; current ARM work is on `feature/arm64-testing`. Clean-machine Linux deployment results remain pending. The Windows `0.3.1-alpha.0` package has an operator-confirmed separate-machine workflow through system preparation, TAK deployment, administrator web login, and WinTAK ZIP enrollment. See the [changelog](CHANGELOG.md), [ARM64 test guide](docs/ARM64_TESTING.md), and [validation record](docs/VALIDATION.md).
 
 The current Windows milestone provides:
 
 - a local, non-technical browser wizard;
-- inspection of an operator-supplied standard TAK Server 5.7 Docker package;
+- inspection of an operator-supplied standard TAK Server Docker package;
 - an in-page folder and ZIP browser, with bounded system checks and package inspection;
 - configurable deployment names, server identity, CA name, resources, and host ports;
 - separate CA/truststore, administrator, and standard-user password policies, with one password per group or unique PKCS#12 passwords per identity;
@@ -19,7 +27,7 @@ The current Windows milestone provides:
 - one-click installation of an administrator identity and deployment CA into the current Windows user's certificate stores for Chrome;
 - a versioned specification and CLI/Compose generator for advanced workflows.
 
-This alpha does **not** download TAK software. The operator supplies a legitimately obtained TAK Docker release bundle. The guided apply workflow currently supports the standard TAK Server 5.7 Docker package and fails closed for unvalidated releases such as 5.6. TAK packages, certificates, keys, passwords, and generated bundles are excluded from Git.
+This alpha does **not** download TAK software. The operator supplies a legitimately obtained TAK Docker release bundle. Use the compatibility checks above before deployment. TAK packages, certificates, keys, passwords, and generated bundles are excluded from Git.
 
 On November 4, 2026, the operator confirmed a successful TAK 5.7 Docker deployment, administrator certificate installation and web UI login, and automatic WinTAK connection after importing the generated enrollment ZIP. See [Validation record](docs/VALIDATION.md) for the tested scope and remaining checks.
 

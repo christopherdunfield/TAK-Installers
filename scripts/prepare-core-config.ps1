@@ -52,7 +52,7 @@ $webtak = $network.SelectSingleNode("*[local-name()='connector' and @_name='http
 $federationHttps = $network.SelectSingleNode("*[local-name()='connector' and @_name='fed_https']")
 $certificateEnrollment = $network.SelectSingleNode("*[local-name()='connector' and @_name='cert_https']")
 if ($null -eq $client -or $null -eq $webtak -or $null -eq $federationHttps -or $null -eq $certificateEnrollment) {
-    throw "One or more required TAK 5.7 network connectors are missing"
+    throw "One or more required TAK network connectors are missing"
 }
 $client.SetAttribute("port", [string]$ClientTlsPort)
 $webtak.SetAttribute("port", [string]$WebTakPort)
@@ -79,4 +79,4 @@ finally {
     $writer.Dispose()
 }
 
-Write-Output "Prepared TAK 5.7 CoreConfig.xml"
+Write-Output "Prepared TAK CoreConfig.xml"

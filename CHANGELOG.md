@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0-alpha.0
+
+- Added local ZIP inspection and conditional evaluation of newer standard 5.x Docker layouts.
+- Preserved the 5.7 database workaround. Newer packages use their own database recipe and detected data path.
+- Verified with synthetic archives only for newer versions. Real 5.8 and 5.9 testing remains pending.
+
+
 ## 0.4.1-alpha.0 - ARM64 installer testing
 
 - Add an explicit `arm64` Debian build with a separately verified ARM64 Node.js runtime while retaining `amd64` builds.

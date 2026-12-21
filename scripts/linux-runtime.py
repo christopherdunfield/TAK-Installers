@@ -56,7 +56,7 @@ def configure(tak_root):
     # Some ZIP creators discard Unix execute bits. TAK executes these scripts directly.
     for script in Path(tak_root).rglob("*.sh"):
         script.chmod(script.stat().st_mode | 0o100)
-    print("Prepared TAK 5.7 CoreConfig.xml")
+    print("Prepared TAK CoreConfig.xml")
 
 
 def validate_identity(path, password):

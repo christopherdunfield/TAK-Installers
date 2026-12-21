@@ -70,6 +70,24 @@ describe("Docker bundle generation", () => {
     }
   });
 
+  it("requires inspected storage for newer packages and keeps the supplied database recipe", async () => {
+    const spec = dockerSpec("5.9-RELEASE-1");
+    const plan = buildPlan(spec);
+    expect(plan.warnings.some(w => w.code === "TAK_DOCKER_EVALUATION_ONLY")).toBe(true);
+    const output = await mkdtemp(join(tmpdir(), "tak-eval-"));
+    try {
+      await expect(generateDockerBundle(spec, plan, output)).rejects.toThrow("inspection");
+      await generateDockerBundle(spec, plan, output, { major: 16, dataDirectory: "/var/lib/postgresql/16/main" });
+      const db = YAML.parse(await readFile(join(output, "compose.yaml"), "utf8")).services.database;
+      expect(db.build.dockerfile).toBe("docker/Dockerfile.takserver-db");
+      expect(db.build.dockerfile_inline).toBeUndefined();
+      expect(db.volumes[1]).toContain("/var/lib/postgresql/16/main");
+      expect(db.entrypoint[2]).toContain("/var/lib/postgresql/16/main");
+    } finally {
+      await rm(output, { recursive: true, force: true });
+    }
+  });
+
   it("fails closed when TAK 5.6 is selected before its profile is validated", async () => {
     const spec = dockerSpec("5.6-RELEASE-57");
     await expect(generateDockerBundle(spec, buildPlan(spec), "unused")).rejects.toThrow(

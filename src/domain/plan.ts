@@ -1,3 +1,4 @@
+import { releaseTrack } from "../adapters/docker/profile.js";
 import type { DeploymentSpec } from "./spec.js";
 
 export interface DeploymentWarning {
@@ -29,6 +30,12 @@ export function buildPlan(spec: DeploymentSpec): DeploymentPlan {
     warnings.push({
       code: "PRODUCTION_SIZING_ACKNOWLEDGEMENT_REQUIRED",
       message: "A production apply must require explicit acknowledgement of the sizing warning.",
+    });
+  }
+  if (releaseTrack(spec.release.version) === "evaluation") {
+    warnings.push({
+      code: "TAK_DOCKER_EVALUATION_ONLY",
+      message: "Package layout checks do not establish runtime compatibility. Use isolated test data and validate database persistence, TLS, login and enrollment.",
     });
   }
   if (spec.release.packageFamily === "hardened-docker") {

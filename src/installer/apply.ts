@@ -161,13 +161,15 @@ export class JobManager {
       await this.command(job, "package", archiveProgram, ["-xf", request.packagePath, "-C", packageStage], {}, secretValues);
       const extractedRoot = resolve(packageStage, inspection.rootDirectory);
       const takRoot = join(extractedRoot, "tak");
-      await access(join(takRoot, "version.txt"));
+      if ((await readFile(join(takRoot, "version.txt"), "utf8")).trim() !== inspection.version) {
+        throw new Error("Extracted release differs from the inspected package");
+      }
 
       const spec = toDeploymentSpec(request, inspection.version);
       spec.release.sha256 = inspection.sha256;
       const plan = buildPlan(spec);
       await mkdir(bundle, { recursive: true });
-      await generateDockerBundle(spec, plan, bundle);
+      await generateDockerBundle(spec, plan, bundle, inspection.database);
       await writeFile(join(bundle, ".env"), `TAK_PACKAGE_DIR=${extractedRoot.replaceAll("\\", "/")}\n`, {
         encoding: "utf8",
         mode: 0o600,
@@ -178,7 +180,7 @@ export class JobManager {
         { encoding: "utf8", mode: 0o600 },
       );
 
-      this.event(job, "configuration", "Preparing TAK 5.7 CoreConfig and secure database settings");
+      this.event(job, "configuration", `Preparing TAK ${inspection.version} CoreConfig and secure database settings`);
       await this.command(
         job,
         "configuration",
@@ -297,11 +299,13 @@ export class JobManager {
     try {
       this.event(job, "recovery", "Validating the existing deployment and certificate identities");
       const installation = JSON.parse(await readFile(join(deploymentRoot, "installation.json"), "utf8")) as {
+        inspection?: { sha256?: string };
         request?: { deploymentName?: string; serverIdentity?: string; ports?: unknown; users?: Array<{ name: string; administrator: boolean }> };
       };
       const recorded = installation.request;
       const requestedUsers = request.users.map(({ name, administrator }) => ({ name, administrator }));
       if (
+        (installation.inspection?.sha256 && installation.inspection.sha256 !== inspection.sha256) ||
         recorded?.deploymentName !== request.deploymentName ||
         recorded.serverIdentity !== request.serverIdentity ||
         JSON.stringify(recorded.ports) !== JSON.stringify(request.ports) ||

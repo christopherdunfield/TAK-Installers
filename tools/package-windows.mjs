@@ -89,7 +89,7 @@ export async function buildWindowsPackage(output = join(root, 'output', 'release
     execFileSync(tar, ['-xf', archive, '-C', scratch, `node-v${runtime.version}-win-x64/node.exe`, `node-v${runtime.version}-win-x64/LICENSE`]);
     await cp(join(scratch, `node-v${runtime.version}-win-x64`, 'node.exe'), join(packageRoot, 'engine', 'node.exe'));
     await cp(join(scratch, `node-v${runtime.version}-win-x64`, 'LICENSE'), join(packageRoot, 'engine', 'NODE-LICENSE.txt'));
-    for (const file of ['Start TAK Installer.cmd', 'launcher.ps1', 'install-wsl.ps1', 'prerequisites.cjs', 'START HERE.txt', 'Collect diagnostics.cmd', 'collect-diagnostics.cjs']) {
+    for (const file of ['Inspect TAK ZIP.cmd', 'Start TAK Installer.cmd', 'launcher.ps1', 'install-wsl.ps1', 'prerequisites.cjs', 'START HERE.txt', 'Collect diagnostics.cmd', 'collect-diagnostics.cjs']) {
       await cp(join(root, 'packaging', 'windows', file), join(packageRoot, file));
     }
     await cp(join(root, 'CHANGELOG.md'), join(packageRoot, 'CHANGELOG.md'));

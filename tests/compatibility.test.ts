@@ -1,0 +1,28 @@
+import { describe, expect, it } from "vitest";
+import { checkConnectors, inspectDatabase, releaseTrack } from "../src/adapters/docker/profile.js";
+
+describe("standard Docker compatibility", () => {
+  it.each(["5.7", "5.7.0-RELEASE-60", "5.7-RELEASE-32"])("retains baseline %s", version => {
+    expect(releaseTrack(version)).toBe("baseline");
+  });
+  it.each(["5.8-RELEASE-1", "5.9.0-RELEASE-10", "5.10"])("evaluates %s", version => {
+    expect(releaseTrack(version)).toBe("evaluation");
+  });
+  it.each(["5.6", "5.9-RC-1", "6.0", "5.7junk", "5.7.0-RELEASE-1/"])("blocks %s", version => {
+    expect(releaseTrack(version)).toBe("blocked");
+  });
+  it("matches the database path and image major", () => {
+    const recipe = "FROM postgres:16.6-bookworm";
+    expect(inspectDatabase(recipe, "export PGDATA=/var/lib/postgresql/$PG_MAJOR/data")).toEqual({
+      major: 16, dataDirectory: "/var/lib/postgresql/16/data",
+    });
+    expect(() => inspectDatabase(recipe, "/var/lib/postgresql/15/data")).toThrow("storage");
+    expect(() => inspectDatabase(recipe, "# /var/lib/postgresql/16/data")).toThrow("storage");
+    expect(() => inspectDatabase(recipe, "/var/lib/postgresql/16/data /var/lib/postgresql/16/main")).toThrow("storage");
+  });
+  it("rejects commented out connectors", () => {
+    const xml = '<input _name="stdssl"/><connector _name="https"/><connector _name="cert_https"/>';
+    expect(() => checkConnectors(xml + '<!-- <connector _name="fed_https"/> -->')).toThrow("fed_https");
+    expect(() => checkConnectors(xml + '<connector _name="fed_https"/>')).not.toThrow();
+  });
+});

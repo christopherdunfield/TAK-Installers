@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import YAML from "yaml";
 import type { DeploymentSpec } from "../../domain/spec.js";
 import type { DeploymentPlan } from "../../domain/plan.js";
-import { TAK57_DATABASE_DOCKERFILE, TAK57_DATABASE_IMAGE } from "./profile.js";
+import { releaseTrack, type DatabaseLayout, TAK57_DATABASE_DOCKERFILE, TAK57_DATABASE_IMAGE } from "./profile.js";
 
 function quoteShell(value: string): string {
   return `'${value.replaceAll("'", "'\\''")}'`;
@@ -13,12 +13,20 @@ function secretEnvironmentSuffix(userName: string): string {
   return userName.toUpperCase().replaceAll(/[^A-Z0-9]/g, "_");
 }
 
-export async function generateDockerBundle(spec: DeploymentSpec, plan: DeploymentPlan, outputDirectory: string): Promise<void> {
-  if (!/^5\.7(?:\.|-|$)/.test(spec.release.version)) {
-    throw new Error(
-      `TAK ${spec.release.version} does not have a validated Docker compatibility profile. Refusing to apply TAK 5.7 persistence and entrypoint assumptions.`,
-    );
+export async function generateDockerBundle(spec: DeploymentSpec, plan: DeploymentPlan, outputDirectory: string, inspected?: DatabaseLayout): Promise<void> {
+  const track = releaseTrack(spec.release.version);
+  if (track === "blocked" || spec.release.packageFamily !== "standard-docker") {
+    throw new Error(`TAK ${spec.release.version} does not have a validated Docker compatibility profile for this package family.`);
   }
+  const evaluation = track === "evaluation";
+  if (evaluation && (!inspected || ![15,16,17].includes(inspected.major) ||
+      !["main","data"].some(dir => inspected.dataDirectory === `/var/lib/postgresql/${inspected.major}/${dir}`))) {
+    throw new Error("Newer TAK releases require inspection of a matching Docker ZIP before generation.");
+  }
+  const data = evaluation ? inspected!.dataDirectory : "/var/lib/postgresql/15/data";
+  const databaseDescription = evaluation
+    ? `Evaluation only. Uses the supplied database Dockerfile and PostgreSQL ${inspected!.major} storage at ${data}. Validate on an isolated network.`
+    : `${TAK57_DATABASE_IMAGE}, PostgreSQL 15, PostGIS 3 and Java 17. Replaces the obsolete 5.7 Bullseye recipe.`;
 
   const output = resolve(outputDirectory);
   await mkdir(output, { recursive: true });
@@ -29,17 +37,17 @@ export async function generateDockerBundle(spec: DeploymentSpec, plan: Deploymen
       database: {
         build: {
           context: "${TAK_PACKAGE_DIR}",
-          dockerfile_inline: TAK57_DATABASE_DOCKERFILE,
+          ...(evaluation ? { dockerfile: "docker/Dockerfile.takserver-db" } : { dockerfile_inline: TAK57_DATABASE_DOCKERFILE }),
         },
         container_name: spec.names.databaseContainer,
         restart: "unless-stopped",
         entrypoint: [
           "/bin/bash",
           "-lc",
-          "install -d -o postgres -g postgres /var/lib/postgresql/15/data && exec /opt/tak/db-utils/configureInDocker.sh",
+          `install -d -o postgres -g postgres ${data} && exec /opt/tak/db-utils/configureInDocker.sh`,
         ],
         networks: { tak: { aliases: ["tak-database"] } },
-        volumes: ["${TAK_PACKAGE_DIR}/tak:/opt/tak", `${spec.names.databaseVolume}:/var/lib/postgresql/15/data`],
+        volumes: ["${TAK_PACKAGE_DIR}/tak:/opt/tak", `${spec.names.databaseVolume}:${data}`],
         cpus: String(spec.resources.database.cpu),
         mem_limit: `${spec.resources.database.memoryGiB}g`,
       },
@@ -85,7 +93,7 @@ Deployment: ${spec.names.deployment}
 TAK release: ${spec.release.version}
 Server identity: ${spec.names.server}
 
-Database build profile: ${TAK57_DATABASE_IMAGE}, PostgreSQL 15, PostGIS 3, and Java 17. The inline build replaces the supplied bundle's obsolete PostgreSQL 15.1/Bullseye build recipe without modifying the original TAK package. Docker Compose 2.17 or later is required.
+Database build profile: ${databaseDescription} Docker Compose 2.17 or later is required.
 
 This bundle is generated configuration, not a TAK distribution. Extract the legitimately obtained TAK Docker package outside this repository, copy \`.env.example\` to a private \`.env\`, and set \`TAK_PACKAGE_DIR\` to that absolute directory.
 

@@ -9,3 +9,39 @@ RUN apt-get update \\
     && rm -rf /var/lib/apt/lists/*
 ENTRYPOINT ["/opt/tak/db-utils/configureInDocker.sh"]
 `;
+
+// Match complete release identifiers. A new 5.x minor still needs a compatible
+// package layout before the evaluation path can generate anything.
+export function releaseTrack(version: string): "baseline" | "evaluation" | "blocked" {
+  const match = /^5\.(0|[1-9]\d?)(?:\.\d+)?(?:-RELEASE(?:-\d+)?)?$/i.exec(version);
+  const minor = Number(match?.[1]);
+  return minor === 7 ? "baseline" : minor > 7 ? "evaluation" : "blocked";
+}
+
+export interface DatabaseLayout {
+  major: number;
+  dataDirectory: string;
+}
+
+export function inspectDatabase(recipe: string, bootstrap: string): DatabaseLayout {
+  const docker = recipe.replace(/^\s*#.*$/gm, "");
+  const script = bootstrap.replace(/^\s*#.*$/gm, "");
+  const base = /^\s*FROM\s+(?:[\w.:-]+\/)*postgres:(\d+)(?=[.\s@-]|$)/im.exec(docker);
+  const resolved = script.replace(/\$(?:PG_MAJOR\b|\{PG_MAJOR\})/g, base?.[1] ?? "");
+  const paths = [...new Set(Array.from(resolved.matchAll(/\/var\/lib\/postgresql\/(\d+)\/(?:data|main)\b/g), m => m[0]))];
+  const major = Number(base?.[1]);
+  const dataDirectory = paths[0];
+  if (!base || ![15,16,17].includes(major) || paths.length !== 1 ||
+      !dataDirectory?.startsWith(`/var/lib/postgresql/${major}/`)) {
+    throw new Error(`Cannot confirm PostgreSQL storage. Image major: ${base?.[1] ?? "unknown"}. Bootstrap paths: ${paths.join(", ") || "unknown"}. Expected one matching 15–17 data directory.`);
+  }
+  return { major, dataDirectory };
+}
+
+export function checkConnectors(xml: string) {
+  const config = xml.replace(/<!--[\s\S]*?-->/g, "");
+  const missing = ["stdssl", "https", "fed_https", "cert_https"].filter(
+    name => !new RegExp(`\\b_name\\s*=\\s*["']${name}["']`).test(config),
+  );
+  if (missing.length) throw new Error("CoreConfig.example.xml is missing required connectors: " + missing.join(", "));
+}
