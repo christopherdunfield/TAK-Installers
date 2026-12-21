@@ -60,7 +60,8 @@ describe("Docker bundle generation", () => {
       const generated = YAML.parse(compose);
       expect(generated.services.database.build.dockerfile).toBeUndefined();
       expect(generated.services.database.build.dockerfile_inline).toContain(`FROM ${TAK57_DATABASE_IMAGE}`);
-      expect(generated.services.database.build.dockerfile_inline).toContain("postgresql-15-postgis-3 openjdk-17-jdk");
+      expect(generated.services.database.build.dockerfile_inline).toContain("postgresql-15 postgresql-15-postgis-3 openjdk-17-jdk");
+      expect(generated.services.database.build.dockerfile_inline).toContain('ON_ERROR_STOP=1 -c "CREATE EXTENSION postgis"');
       expect(generated.services.database.build.dockerfile_inline).not.toContain("bullseye");
       expect(envExample).toContain(
         "TAK_USER_CERT_PASSWORD_SECRET_REF_TAKADMIN001=prompt://takadmin001-certificate-password",

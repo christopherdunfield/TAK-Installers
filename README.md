@@ -4,7 +4,7 @@ TAK Installer is a Docker-first guided installer for repeatable TAK Server insta
 
 ## Release compatibility
 
-Version `0.5.0-alpha.0` keeps the tested 5.7 Docker path and adds an evaluation path for newer standard 5.x releases, including 5.8 and 5.9. Drag each official ZIP onto **Inspect TAK ZIP.cmd** in the extracted Windows build, or run `npm run cli -- inspect "/path/to/package.zip"`. Inspection does not launch Docker. Check the reported digest against the distributor’s checksum when available.
+Version `0.5.0-alpha.1` updates the 5.7 database build and provides an evaluation path for newer standard 5.x releases, including 5.8 and 5.9. Drag each official ZIP onto **Inspect TAK ZIP.cmd** in the extracted Windows build, or run `npm run cli -- inspect "/path/to/package.zip"`. Inspection does not launch Docker. Check the reported digest against the distributor’s checksum when available.
 
 Newer packages must include the server and database Dockerfiles, certificate scripts, UserManager, network connectors and a recognizable PostgreSQL 15–17 data directory in configureInDocker.sh matching the postgres image. The installer uses the package database Dockerfile for these releases. Newer CLI plan and generate commands need the actual ZIP and exact version. Unknown layouts, earlier minors and new major releases are blocked. Use separate test directories and ports for each version. Never attach an existing database volume to a different release.
 

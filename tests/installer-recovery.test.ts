@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { spawn } from "node:child_process";
-import { JobManager } from "../src/installer/apply.js";
+import { JobManager, databaseReady } from "../src/installer/apply.js";
 import { InstallerRequestSchema, sanitizedRequest } from "../src/installer/model.js";
 
 vi.mock("node:child_process", async importOriginal => ({
@@ -94,4 +94,11 @@ describe("deployment failure and recovery", () => {
     await expect(readFile(join(deployment, "last-failure.json"))).rejects.toThrow();
     expect(spawn).not.toHaveBeenCalled();
   });
+});
+
+it("recognizes PostGIS load failures even when PostgreSQL restarts", () => {
+  const log = 'ERROR: could not load library "/usr/lib/postgresql/15/lib/postgis-3.so": undefined symbol: heap_datum_check';
+  expect(() => databaseReady(log + "\nserver started")).toThrow(/binary mismatch/);
+  expect(databaseReady("server started")).toBe(false);
+  expect(databaseReady("server started\nTAK server database schema is up to date")).toBe(true);
 });

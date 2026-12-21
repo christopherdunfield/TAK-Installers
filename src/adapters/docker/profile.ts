@@ -5,8 +5,16 @@ export const TAK57_DATABASE_IMAGE = "postgres:15.19-bookworm@sha256:daeac543477e
 
 export const TAK57_DATABASE_DOCKERFILE = `FROM ${TAK57_DATABASE_IMAGE}
 RUN apt-get update \\
-    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends postgresql-15-postgis-3 openjdk-17-jdk \\
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends postgresql-15 postgresql-15-postgis-3 openjdk-17-jdk \\
     && rm -rf /var/lib/apt/lists/*
+# Verify the actual server and extension together before creating any deployment volume.
+USER postgres
+RUN initdb -D /tmp/postgis-check --no-sync \\
+    && pg_ctl -D /tmp/postgis-check -o "-h '' -k /tmp" -w start \\
+    && psql -X -h /tmp -d postgres -v ON_ERROR_STOP=1 -c "CREATE EXTENSION postgis" -c "SELECT version(), postgis_full_version()" \\
+    && pg_ctl -D /tmp/postgis-check -m fast -w stop \\
+    && rm -rf /tmp/postgis-check
+USER root
 ENTRYPOINT ["/opt/tak/db-utils/configureInDocker.sh"]
 `;
 

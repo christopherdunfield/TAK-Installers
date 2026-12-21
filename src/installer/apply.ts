@@ -454,7 +454,7 @@ export class JobManager {
         maxBuffer: 8 * 1024 * 1024,
       });
       const logs = this.redact(`${stdout}\n${stderr}`, secrets);
-      if (/TAK server database schema is up to date/i.test(logs) && /server started/i.test(logs)) {
+      if (databaseReady(logs)) {
         this.event(job, "database", "PostgreSQL is ready and the TAK schema is current", "success");
         return;
       }
@@ -599,4 +599,12 @@ export async function readBrowserCertificate(job: InstallJob, fileName: string):
   const path = join(job.result.deploymentDirectory, "package", packageRoot, "tak", "certs", "files", fileName);
   await access(path);
   return path;
+}
+
+export function databaseReady(logs: string): boolean {
+  if (/TAK server database schema is up to date/i.test(logs) && /server started/i.test(logs)) return true;
+  if (/postgis[^\r\n]*\.so[^\r\n]*undefined symbol/i.test(logs)) {
+    throw new Error("TAK schema setup failed. PostgreSQL could not load PostGIS due to a binary mismatch. Rebuild the database image with compatible packages.");
+  }
+  return false;
 }

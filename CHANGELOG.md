@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0-alpha.1
+
+- Install PostgreSQL 15 and PostGIS together on TAK 5.7 and verify extension loading before deployment.
+- Report PostGIS binary mismatches during schema setup immediately.
+
 ## 0.5.0-alpha.0
 
 - Added local ZIP inspection and conditional evaluation of newer standard 5.x Docker layouts.
