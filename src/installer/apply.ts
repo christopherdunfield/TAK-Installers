@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
-import { access, mkdir, readFile, writeFile } from "node:fs/promises";
+import { access, stat, mkdir, readFile, writeFile } from "node:fs/promises";
 import net from "node:net";
 import { basename, join, resolve } from "node:path";
 import { promisify } from "node:util";
@@ -273,11 +273,8 @@ export class JobManager {
         await this.command(job, "certificates", "docker", ["exec", spec.names.takContainer, "chown", "-R",
           `${process.getuid!()}:${process.getgid!()}`, "/opt/tak/certs/files"], {}, secretValues);
       }
-      const requiredCertificates = ["truststore-root.p12", "truststore-root.jks", "takserver.jks", "ca.pem", ...request.users.map(user => `${user.name}.p12`)];
-      for (const file of requiredCertificates) {
-        try { await access(join(takRoot, "certs", "files", file)); }
-        catch { throw new Error(`Certificate generation did not produce ${file}. Completion cannot continue; review the certificate phase.`); }
-      }
+      const missing = await missingCertificates(takRoot, request);
+      if (missing.length) throw new Error(`Certificate generation left missing or empty files: ${missing.join(", ")}. Completion cannot continue.`);
       job.retryCompletionAvailable = true;
 
       this.event(job, "takserver", "Restarting TAK Server with the generated identities");
@@ -319,12 +316,7 @@ export class JobManager {
         if (first.phase && first.error) job.previousFailure = { phase: first.phase, error: this.redact(first.error, secretValues) };
       } catch { /* Older packages did not persist failure details. */ }
       const spec = toDeploymentSpec(request, inspection.version);
-      const expected = ["truststore-root.p12", "truststore-root.jks", "takserver.jks", "ca.pem", ...request.users.map(user => `${user.name}.p12`)];
-      const missing: string[] = [];
-      for (const file of expected) {
-        try { await access(join(extractedRoot, "tak", "certs", "files", file)); }
-        catch { missing.push(file); }
-      }
+      const missing = await missingCertificates(join(extractedRoot, "tak"), request);
       if (missing.length) {
         job.retryCompletionAvailable = false;
         const original = job.previousFailure ? ` Original failure during ${job.previousFailure.phase}: ${job.previousFailure.error}` : " This older deployment has no saved original failure; inspect the earlier deployment error and Docker container status.";
@@ -602,9 +594,26 @@ export async function readBrowserCertificate(job: InstallJob, fileName: string):
 }
 
 export function databaseReady(logs: string): boolean {
-  if (/TAK server database schema is up to date/i.test(logs) && /server started/i.test(logs)) return true;
+  const current = /TAK server database schema is up to date/i;
+  const started = /\b(?:server started|postgres server is ready)\b/i;
+  if (current.test(logs) && started.test(logs)) return true;
   if (/postgis[^\r\n]*\.so[^\r\n]*undefined symbol/i.test(logs)) {
     throw new Error("TAK schema setup failed. PostgreSQL could not load PostGIS due to a binary mismatch. Rebuild the database image with compatible packages.");
   }
+  if (/SchemaManager[^\r\n]*Migration [^\r\n]+ failed/i.test(logs)) {
+    throw new Error("TAK database migration failed. Check the database container logs for the SQL error.");
+  }
   return false;
+}
+
+export async function missingCertificates(takRoot: string, request: InstallerRequest): Promise<string[]> {
+  const required = ["truststore-root.p12", "truststore-root.jks", "takserver.jks", "ca.pem",
+    ...request.users.map(user => user.name + ".p12"),
+    ...request.users.filter(user => user.administrator).map(user => user.name + ".pem")];
+  const missing: string[] = [];
+  for (const file of required) {
+    const entry = await stat(join(takRoot, "certs", "files", file)).catch(() => undefined);
+    if (!entry?.isFile() || !entry.size) missing.push(file);
+  }
+  return missing;
 }

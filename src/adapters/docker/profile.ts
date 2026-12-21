@@ -74,3 +74,25 @@ export function inspectHardenedDatabase(recipe: string): DatabaseLayout | undefi
       !/^\s*VOLUME\s+\/var\/lib\/postgresql\/data\s*$/im.test(docker)) return;
   return { major: Number(init[1]), dataDirectory: init[2]! };
 }
+
+// Check the entrypoint contracts independently of container state. Both
+// wrapper scripts can sleep indefinitely after a failed child command.
+export function checkHardenedStartup(layout: DatabaseLayout | undefined, db: string, server: string, ca: string) {
+  const lines = (source: string) => source.split(/\r?\n/).map(line => line.trim()).filter(line => line && !line.startsWith("#"));
+  const startup = lines(db);
+  const start = layout && startup.indexOf(`/usr/pgsql-${layout.major}/bin/pg_ctl -D ${layout.dataDirectory} -w start`);
+  const configure = startup.indexOf("./configure.sh");
+  const upgrade = startup.indexOf("java -jar SchemaManager.jar upgrade");
+  if (start === undefined || start < 0 || configure <= start || upgrade <= configure) {
+    throw new Error("The hardened database startup does not match the image storage and schema setup.");
+  }
+  const commands = lines(server);
+  if (!commands.includes(". ./setenv.sh") || !["config", "messaging", "api"].every(profile =>
+    commands.some(line => line.includes("-Dspring.profiles.active=" + profile + " ") && line.includes("takserver.war")))) {
+    throw new Error("Unrecognized hardened TAK Server startup profiles.");
+  }
+  const certificates = lines(ca);
+  if (!certificates.includes('CERT_DIR="/tak/certs/files"') || !certificates.includes("./generateClusterCerts.sh")) {
+    throw new Error("Unrecognized hardened certificate output directory or generator.");
+  }
+}

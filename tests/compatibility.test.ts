@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inspectHardenedDatabase, checkConnectors, inspectDatabase, releaseTrack } from "../src/adapters/docker/profile.js";
+import { checkHardenedStartup, inspectHardenedDatabase, checkConnectors, inspectDatabase, releaseTrack } from "../src/adapters/docker/profile.js";
 
 describe("standard Docker compatibility", () => {
   it.each(["5.7", "5.7.0-RELEASE-60", "5.7-RELEASE-32"])("retains baseline %s", version => {
@@ -38,4 +38,16 @@ it("reports hardened storage only when the volume, environment and initdb agree"
   ].join("\n");
   expect(inspectHardenedDatabase(recipe)).toEqual({ major: 18, dataDirectory: "/var/lib/postgresql/data" });
   expect(inspectHardenedDatabase(recipe.replace("PGDATA=", "OTHER="))).toBeUndefined();
+});
+
+it("checks hardened startup paths, schema order, profiles and certificate output", () => {
+  const layout = { major: 18, dataDirectory: "/var/lib/postgresql/data" };
+  const db = ["/usr/pgsql-18/bin/pg_ctl -D /var/lib/postgresql/data -w start", "./configure.sh", "java -jar SchemaManager.jar upgrade"].join("\r\n");
+  const server = [". ./setenv.sh", ...["api","config","messaging"].map(p => "java -Dspring.profiles.active=" + p + " takserver.war &")].join("\n");
+  const ca = 'CERT_DIR="/tak/certs/files"\n  ./generateClusterCerts.sh';
+  expect(() => checkHardenedStartup(layout, db, server, ca)).not.toThrow();
+  expect(() => checkHardenedStartup(layout, db.replace("18", "17"), server, ca)).toThrow("database");
+  expect(() => checkHardenedStartup(layout, db.replace("./configure.sh", "# ./configure.sh"), server, ca)).toThrow("database");
+  expect(() => checkHardenedStartup(layout, db, server.replace("api", "other"), ca)).toThrow("profiles");
+  expect(() => checkHardenedStartup(layout, db, server, ca.replace("files", "other"))).toThrow("certificate");
 });

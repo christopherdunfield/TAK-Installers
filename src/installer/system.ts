@@ -6,7 +6,7 @@ import { basename } from "node:path";
 import { promisify } from "node:util";
 import { execFile } from "node:child_process";
 
-import { hardenedRecipes, inspectHardenedDatabase, checkConnectors, inspectDatabase, majorReview, releaseTrack, type DatabaseLayout } from "../adapters/docker/profile.js";
+import { checkHardenedStartup, hardenedRecipes, inspectHardenedDatabase, checkConnectors, inspectDatabase, majorReview, releaseTrack, type DatabaseLayout } from "../adapters/docker/profile.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -67,6 +67,13 @@ export async function inspectTakPackage(packagePath: string): Promise<PackageIns
     if (hardened) {
       for (const name of hardenedRecipes) required(name);
       database = inspectHardenedDatabase(await read(hardenedRecipes[1]));
+      for (const name of ["tak/db-utils/configure.sh", "tak/db-utils/pg_hba.conf", "tak/db-utils/SchemaManager.jar",
+        "tak/setenv.sh", "tak/certs/generateClusterCerts.sh"]) required(name);
+      const [db, server, ca] = await Promise.all([
+        read("tak/db-utils/configureInDocker.sh"), read("tak/configureInDocker.sh"),
+        read("tak/certs/generateClusterCertsIfNoneExist.sh"),
+      ]);
+      checkHardenedStartup(database, db, server, ca);
       reason = "Hardened Docker detected. This installer can inspect it, but deployment requires a separate database and certificate setup. Choose the standard TAK Server Docker ZIP to deploy.";
     } else {
       for (const name of ["docker/Dockerfile.takserver", "docker/Dockerfile.takserver-db",

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { spawn } from "node:child_process";
-import { JobManager, databaseReady } from "../src/installer/apply.js";
+import { JobManager, databaseReady, missingCertificates } from "../src/installer/apply.js";
 import { InstallerRequestSchema, sanitizedRequest } from "../src/installer/model.js";
 
 vi.mock("node:child_process", async importOriginal => ({
@@ -101,4 +101,26 @@ it("recognizes PostGIS load failures even when PostgreSQL restarts", () => {
   expect(() => databaseReady(log + "\nserver started")).toThrow(/binary mismatch/);
   expect(databaseReady("server started")).toBe(false);
   expect(databaseReady("server started\nTAK server database schema is up to date")).toBe(true);
+});
+
+it("requires schema confirmation after the hardened PostgreSQL readiness message", () => {
+  const ready = "postgres server is ready\n";
+  expect(databaseReady(ready)).toBe(false);
+  expect(databaseReady("postgres server is not ready\nTAK server database schema is up to date")).toBe(false);
+  expect(databaseReady(ready + "TAK server database schema is up to date")).toBe(true);
+  expect(() => databaseReady(ready + "SchemaManager - Migration V7__test.sql failed")).toThrow("migration failed");
+});
+
+it("rejects a partial CA output directory including an empty administrator certificate", async () => {
+  const root = await mkdtemp(join(tmpdir(), "tak-cert-check-"));
+  temporary.push(root);
+  const dir = join(root, "certs", "files");
+  await mkdir(dir, { recursive: true });
+  for (const file of ["truststore-root.p12", "truststore-root.jks", "takserver.jks", "ca.pem", "testadmin.p12"]) {
+    await writeFile(join(dir, file), "synthetic");
+  }
+  await writeFile(join(dir, "testadmin.pem"), "");
+  expect(await missingCertificates(root, request)).toEqual(["testadmin.pem"]);
+  await writeFile(join(dir, "testadmin.pem"), "synthetic");
+  expect(await missingCertificates(root, request)).toEqual([]);
 });
