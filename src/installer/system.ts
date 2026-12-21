@@ -6,7 +6,7 @@ import { basename } from "node:path";
 import { promisify } from "node:util";
 import { execFile } from "node:child_process";
 
-import { checkConnectors, inspectDatabase, majorReview, releaseTrack, type DatabaseLayout } from "../adapters/docker/profile.js";
+import { hardenedRecipes, inspectHardenedDatabase, checkConnectors, inspectDatabase, majorReview, releaseTrack, type DatabaseLayout } from "../adapters/docker/profile.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -14,6 +14,7 @@ const execFileAsync = promisify(execFile);
 export const archiveProgram = process.platform === "win32" ? "tar" : "bsdtar";
 
 export interface PackageInspection {
+  packageFamily?: "standard-docker" | "hardened-docker";
   path: string;
   fileName: string;
   version: string;
@@ -43,7 +44,7 @@ export async function inspectTakPackage(packagePath: string): Promise<PackageIns
     files.set(name, entry);
   }
   const versions = [...files.keys()].filter(name => /(^|\/)tak\/version\.txt$/.test(name));
-  if (versions.length !== 1) throw new Error("Expected exactly one tak/version.txt in a standard TAK Docker package");
+  if (versions.length !== 1) throw new Error("Expected exactly one tak/version.txt in a TAK Docker package");
   const prefix = versions[0]!.slice(0, -"tak/version.txt".length);
   const rootDirectory = prefix.slice(0, -1) || ".";
   const required = (relative: string) => {
@@ -59,31 +60,39 @@ export async function inspectTakPackage(packagePath: string): Promise<PackageIns
   }
   const version = await read("tak/version.txt");
   const track = releaseTrack(version);
+  const hardened = hardenedRecipes.slice(0, 2).some(name => files.has(prefix + name));
   let reason: string | undefined;
   let database: DatabaseLayout | undefined;
   try {
-    for (const name of ["docker/Dockerfile.takserver", "docker/Dockerfile.takserver-db",
-      "tak/CoreConfig.example.xml", "tak/certs/makeRootCa.sh", "tak/certs/makeCert.sh"]) required(name);
-    if (track === "blocked") reason = "Select a standard TAK Server Docker release, version 5.6 or later within 5.x.";
-    if (track === "evaluation" || track === "review") {
-      required("tak/utils/UserManager.jar");
-      const [recipe, bootstrap, xml] = await Promise.all([
-        read("docker/Dockerfile.takserver-db"), read("tak/db-utils/configureInDocker.sh"), read("tak/CoreConfig.example.xml"),
-      ]);
-      checkConnectors(xml);
-      database = inspectDatabase(recipe, bootstrap);
+    if (hardened) {
+      for (const name of hardenedRecipes) required(name);
+      database = inspectHardenedDatabase(await read(hardenedRecipes[1]));
+      reason = "Hardened Docker detected. This installer can inspect it, but deployment requires a separate database and certificate setup. Choose the standard TAK Server Docker ZIP to deploy.";
+    } else {
+      for (const name of ["docker/Dockerfile.takserver", "docker/Dockerfile.takserver-db",
+        "tak/CoreConfig.example.xml", "tak/certs/makeRootCa.sh", "tak/certs/makeCert.sh"]) required(name);
+      if (track === "blocked") reason = "Select a standard TAK Server Docker release, version 5.6 or later within 5.x.";
+      if (track === "evaluation" || track === "review") {
+        required("tak/utils/UserManager.jar");
+        const [recipe, bootstrap, xml] = await Promise.all([
+          read("docker/Dockerfile.takserver-db"), read("tak/db-utils/configureInDocker.sh"), read("tak/CoreConfig.example.xml"),
+        ]);
+        checkConnectors(xml);
+        database = inspectDatabase(recipe, bootstrap);
+      }
     }
   } catch (error) {
     reason = error instanceof Error ? error.message : "Package compatibility check failed";
   }
   if (track === "review") reason = reason ? majorReview + " " + reason : majorReview;
   return {
+    packageFamily: hardened ? "hardened-docker" : "standard-docker",
     path: packagePath,
     fileName: basename(packagePath),
     version,
     sha256: await sha256File(packagePath),
     supported: !reason,
-    evaluation: track === "evaluation",
+    evaluation: !hardened && track === "evaluation",
     ...(database ? { database } : {}),
     ...(reason ? { reason } : {}),
     rootDirectory,

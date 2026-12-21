@@ -58,3 +58,19 @@ export function checkConnectors(xml: string) {
   );
   if (missing.length) throw new Error("CoreConfig.example.xml is missing required connectors: " + missing.join(", "));
 }
+
+export const hardenedRecipes = [
+  "docker/Dockerfile.hardened-takserver",
+  "docker/Dockerfile.hardened-takserver-db",
+  "docker/Dockerfile.ca",
+] as const;
+
+// Report only the storage declared by the hardened image, never apply
+// the standard PostgreSQL entrypoint or mount assumptions to it.
+export function inspectHardenedDatabase(recipe: string): DatabaseLayout | undefined {
+  const docker = recipe.replace(/^\s*#.*$/gm, "");
+  const init = /\/usr\/pgsql-(\d+)\/bin\/initdb\s+-D\s+(\/var\/lib\/postgresql\/data)(?=\s|$)/.exec(docker);
+  if (!init || !/^\s*ENV\s+PGDATA=\/var\/lib\/postgresql\/data\s*$/im.test(docker) ||
+      !/^\s*VOLUME\s+\/var\/lib\/postgresql\/data\s*$/im.test(docker)) return;
+  return { major: Number(init[1]), dataDirectory: init[2]! };
+}

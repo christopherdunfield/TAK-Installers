@@ -22,9 +22,9 @@ async function main(): Promise<void> {
   const [command, specPath, ...rest] = process.argv.slice(2);
   if (!command || !specPath) usage();
   if (command === "inspect") {
-    const { version, sha256, supported, evaluation, database, reason, entryCount } = await inspectTakPackage(specPath);
+    const { version, packageFamily, sha256, supported, evaluation, database, reason, entryCount } = await inspectTakPackage(specPath);
     const compatibility = !supported ? "Blocked" : evaluation ? "Evaluation only" : "Tested 5.7 profile";
-    process.stdout.write(JSON.stringify({ version, compatibility, database, reason, entryCount, sha256 }, null, 2) + "\n");
+    process.stdout.write(JSON.stringify({ version, packageFamily, compatibility, database, reason, entryCount, sha256 }, null, 2) + "\n");
     if (!supported) process.exitCode = 1;
     return;
   }

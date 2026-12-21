@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkConnectors, inspectDatabase, releaseTrack } from "../src/adapters/docker/profile.js";
+import { inspectHardenedDatabase, checkConnectors, inspectDatabase, releaseTrack } from "../src/adapters/docker/profile.js";
 
 describe("standard Docker compatibility", () => {
   it.each(["5.7", "5.7.0-RELEASE-60", "5.7-RELEASE-32"])("retains baseline %s", version => {
@@ -28,4 +28,14 @@ describe("standard Docker compatibility", () => {
     expect(() => checkConnectors(xml + '<!-- <connector _name="fed_https"/> -->')).toThrow("fed_https");
     expect(() => checkConnectors(xml + '<connector _name="fed_https"/>')).not.toThrow();
   });
+});
+
+it("reports hardened storage only when the volume, environment and initdb agree", () => {
+  const recipe = [
+    "VOLUME /var/lib/postgresql/data",
+    "ENV PGDATA=/var/lib/postgresql/data",
+    "RUN /usr/pgsql-18/bin/initdb -D /var/lib/postgresql/data --no-locale -E UTF8",
+  ].join("\n");
+  expect(inspectHardenedDatabase(recipe)).toEqual({ major: 18, dataDirectory: "/var/lib/postgresql/data" });
+  expect(inspectHardenedDatabase(recipe.replace("PGDATA=", "OTHER="))).toBeUndefined();
 });

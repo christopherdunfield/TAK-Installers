@@ -116,7 +116,7 @@ export function installerHtml(sessionToken: string, platform: NodeJS.Platform = 
     <div class="brand"><div class="mark">TAK</div><div><h1>TAK Installer</h1><p>Docker deployment wizard</p></div></div>
     <div class="secure"><span class="dot"></span> Local session · secrets stay on this computer</div>
     <nav id="steps"></nav>
-    <div class="aside-footer">TAK Installer ${metadata.version} · Standard Docker packages</div>
+    <div class="aside-footer">TAK Installer ${metadata.version} · Docker packages</div>
   </aside>
   <main><div class="content" id="content"></div></main>
 </div>
@@ -187,7 +187,7 @@ function packageStep(){
     '<svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v2M3 7h6M3 10v9a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6M12 9v8m-4-4 4 4 4-4"/></svg>'+
     '<h3 id="zipName">'+(inspection?esc(inspection.fileName):'Drop your ZIP here')+'</h3>'+
     '<button type="button" class="btn primary" id="browse">'+(inspection?'Choose another ZIP':'Choose ZIP')+'</button>'+
-    '<div class="zip-note" role="status" id="zipStatus">'+(inspection?'TAK '+esc(inspection.version)+(inspection.supported?(inspection.evaluation?' · Ready for evaluation':' · Ready to continue'):' · Blocked'):'Files stay on this computer.')+'</div></div>'+
+    '<div class="zip-note" role="status" id="zipStatus">'+(inspection?'TAK '+esc(inspection.version)+(inspection.packageFamily==='hardened-docker'?' · Hardened':' · Standard')+(inspection.supported?(inspection.evaluation?' · Ready for evaluation':' · Ready to continue'):' · Blocked'):'Files stay on this computer.')+'</div></div>'+
     '<div id="inspection" aria-live="polite">'+inspectionHtml()+'</div>');
   const picker=document.getElementById('zipFile'),zone=document.getElementById('dropZone');
   const browse=document.getElementById('browse'),next=document.getElementById('next'),back=document.getElementById('back');
@@ -224,7 +224,7 @@ function packageStep(){
 function inspectionHtml(){
   if(!inspection)return '';
   return (inspection.reason?'<div class="notice error">'+esc(inspection.reason)+'</div>':'')+
-    '<details class="zip-details"><summary>Package details</summary><p>'+esc(inspection.entryCount)+' entries'+(inspection.database?' · PostgreSQL '+esc(inspection.database.major):'')+'</p><p class="hash">SHA-256 '+esc(inspection.sha256)+'</p></details>';
+    '<details class="zip-details"><summary>Package details</summary><p>'+esc(inspection.entryCount)+' entries'+(inspection.database?' · PostgreSQL '+esc(inspection.database.major)+' · '+esc(inspection.database.dataDirectory):'')+'</p><p class="hash">SHA-256 '+esc(inspection.sha256)+'</p></details>';
 }
 function identityStep(){
   shell('Step 2 of 6','Name the deployment','These names identify the Docker resources, TLS server identity, and certificate authority. They are validated before anything is created.',
