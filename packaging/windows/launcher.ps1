@@ -20,9 +20,41 @@ function Open-InstallerBrowser([string]$readyPath) {
     try { Start-Process -FilePath $url -ErrorAction Stop }
     catch {
         try { Start-Process -FilePath "$env:SystemRoot\explorer.exe" -ArgumentList $url -ErrorAction Stop }
-        catch { Write-Warning "Windows could not open the default browser. Open $url manually." }
+        catch { Write-Warning "Windows could not open the default browser. Open $url manually."; return $false }
     }
     return $true
+}
+
+function Start-InstallerWizard([string]$node, [string]$app, [string]$readyPath) {
+    $env:TAK_INSTALLER_READY_FILE = $readyPath
+    $env:TAK_INSTALLER_NO_BROWSER = '1'
+    if (Test-Path -LiteralPath $readyPath) { Remove-Item -LiteralPath $readyPath -Force }
+    # Inherit the console directly. A browser error must never stop the wizard.
+    $child = Start-Process -FilePath $node -ArgumentList 'dist/src/installer/server.js' -WorkingDirectory $app -NoNewWindow -PassThru
+    try {
+        $opened = $false
+        $deadline = [DateTime]::UtcNow.AddSeconds(30)
+        while (-not $child.WaitForExit(200)) {
+            if (Test-Path -LiteralPath $readyPath) {
+                try { $info = Get-Content -LiteralPath $readyPath -Raw | ConvertFrom-Json }
+                catch { $info = $null }
+                if ($info.pid -eq $child.Id) {
+                    $opened = Open-InstallerBrowser $readyPath
+                    break
+                }
+            }
+            if ([DateTime]::UtcNow -gt $deadline) { break }
+        }
+        if (-not $child.HasExited) {
+            if (-not $opened) { Write-Warning 'Use the local address printed by the wizard when ready.' }
+            while (-not $child.WaitForExit(500)) { }
+        }
+        throw "The installer server stopped (exit code $($child.ExitCode)). Check the messages above."
+    } finally {
+        if (-not $child.HasExited) { $child.Kill() }
+        $child.Dispose()
+        Remove-Item -LiteralPath $readyPath -Force -ErrorAction SilentlyContinue
+    }
 }
 
 function Get-PayloadHash([string]$path) {
@@ -100,7 +132,7 @@ try {
     $mutex = [Threading.Mutex]::new($false, "Local\TAKInstaller-$sid")
     if (-not $mutex.WaitOne(0)) {
         if (-not (Open-InstallerBrowser $readyPath)) {
-            Write-Host 'TAK Installer is already starting. Check the original launcher window.'
+            throw 'Another TAK Installer launcher is active. Check its original window for the address. If it is an older version, close it after any deployment finishes, then retry.'
         }
         exit 0
     }
@@ -151,25 +183,7 @@ try {
         $env:TAK_INSTALLER_DATA_DIR = $dataRoot
         Write-Host "Private deployment data: $dataRoot"
         Write-Host 'Starting TAK Installer. Keep this window open until installation and downloads are finished.'
-        Push-Location $app
-        # Launch from this interactive Windows session, once the server has bound its port.
-        $env:TAK_INSTALLER_READY_FILE = $readyPath
-        $env:TAK_INSTALLER_NO_BROWSER = '1'
-        try {
-            & $node 'dist/src/installer/server.js' | ForEach-Object {
-                Write-Host $_
-                if ($_ -like 'TAK Installer is ready at *') {
-                    if (-not (Open-InstallerBrowser $readyPath)) {
-                        Write-Warning 'Open the installer address printed above in your browser.'
-                    }
-                }
-            }
-            $appExit = $LASTEXITCODE
-        } finally {
-            Pop-Location
-            Remove-Item -LiteralPath $readyPath -Force -ErrorAction SilentlyContinue
-        }
-        exit $appExit
+        Start-InstallerWizard $node $app $readyPath
     } finally { $mutex.ReleaseMutex(); $mutex.Dispose() }
 } catch {
     Write-Host "Setup needs attention: $($_.Exception.Message)" -ForegroundColor Red

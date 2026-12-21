@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0-alpha.5
+
+- Keep Windows startup messages visible and separate the wizard process from browser launch. Report conflicts with an already running launcher.
+
 ## 0.5.0-alpha.4
 
 - Open the wizard in the default Windows browser when ready and reopen the running wizard on subsequent launches.
