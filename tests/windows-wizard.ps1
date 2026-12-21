@@ -14,6 +14,19 @@ function Open-InstallerBrowser([string]$path) {
     if ($session.pid -ne $child.Id) { throw 'Unexpected PID' }
     $page = Invoke-WebRequest -UseBasicParsing -Uri $session.url -TimeoutSec 10
     if ($page.Content -notmatch '<title>TAK Installer</title>') { throw 'Missing wizard' }
+    if ($page.Content -notmatch 'const TOKEN = "([^"]+)"') { throw 'Missing installer token' }
+    $headers = @{ 'x-tak-installer-token' = $Matches[1] }
+    $root = Join-Path $env:TAK_INSTALLER_DATA_DIR 'synthetic'
+    foreach ($entry in @('docker/Dockerfile.takserver','docker/Dockerfile.takserver-db','tak/CoreConfig.example.xml','tak/certs/makeRootCa.sh','tak/certs/makeCert.sh','tak/version.txt')) {
+        $file = Join-Path $root $entry
+        [void][IO.Directory]::CreateDirectory((Split-Path $file))
+        Set-Content -LiteralPath $file -Value '5.7-RELEASE-32' -Encoding Ascii
+    }
+    $zip = Join-Path $env:TAK_INSTALLER_DATA_DIR 'test.zip'
+    & "$env:SystemRoot\System32\tar.exe" -a -cf $zip -C $root tak docker
+    if ($LASTEXITCODE -ne 0) { throw 'Failed to create test archive' }
+    $result = Invoke-RestMethod -Uri ($session.url + 'api/package/upload') -Method Post -Headers $headers -ContentType 'application/zip' -InFile $zip -TimeoutSec 45
+    if (!$result.supported -or $result.version -ne '5.7-RELEASE-32' -or !(Test-Path -LiteralPath $result.path)) { throw 'Package selection failed' }
     $script:served = $true
     $child.Kill()
     return $true

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0-alpha.6
+
+- Drop a ZIP or use the system file picker to inspect it automatically. Keep accepted ZIPs in the local data folder for recovery.
+
 ## 0.5.0-alpha.5
 
 - Keep Windows startup messages visible and separate the wizard process from browser launch. Report conflicts with an already running launcher.

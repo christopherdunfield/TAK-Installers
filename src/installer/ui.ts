@@ -70,8 +70,12 @@ export function installerHtml(sessionToken: string, platform: NodeJS.Platform = 
     .status-item span { display:block; color:#81978f; font-size:11px; text-transform:uppercase; letter-spacing:.08em; }
     .status-item strong { display:block; margin-top:4px; font-size:16px; }
     .ok { color:var(--green); } .warn { color:var(--amber); } .bad { color:var(--red); }
-    .package-box { display:flex; gap:12px; align-items:flex-end; }
-    .package-box .field { flex:1; margin:0; }
+    .zip-drop { text-align:center; padding:36px 16px; border:2px dashed #477362; border-radius:16px; background:#12231d; color:#72dfac; }
+    .zip-drop.over { border-color:#74ecaf; background:#1b392c; }
+    .zip-drop h3 { color:var(--text); margin:10px 0 20px; overflow-wrap:anywhere; }
+    .zip-note,.zip-details { margin-top:16px; font-size:14px; color:var(--muted); }
+    .zip-details summary { cursor:pointer; }
+    #zipFile { display:none; }
     .inspection { margin-top:18px; display:none; }
     .inspection.show { display:block; }
     .file-list { display:grid; gap:6px; max-height:320px; overflow:auto; margin-top:16px; }
@@ -103,7 +107,7 @@ export function installerHtml(sessionToken: string, platform: NodeJS.Platform = 
     .hidden { display:none !important; }
     .spinner { width:17px; height:17px; border:2px solid rgba(255,255,255,.28); border-top-color:currentColor; border-radius:50%; animation:spin .8s linear infinite; }
     @keyframes spin { to { transform:rotate(360deg); } }
-    @media(max-width:860px) { .app{grid-template-columns:1fr} aside{position:relative;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:18px} nav,.aside-footer{display:none} main{padding:30px 18px}.grid-2,.grid-3,.status-grid{grid-template-columns:1fr}.package-box{align-items:stretch;flex-direction:column}.event{grid-template-columns:65px 1fr}.event .phase{display:none} }
+    @media(max-width:860px) { .app{grid-template-columns:1fr} aside{position:relative;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:18px} nav,.aside-footer{display:none} main{padding:30px 18px}.grid-2,.grid-3,.status-grid{grid-template-columns:1fr}.event{grid-template-columns:65px 1fr}.event .phase{display:none} }
   </style>
 </head>
 <body>
@@ -178,51 +182,49 @@ async function welcome(){
 }
 function beginRecovery(record){Object.assign(state,record.request);state.sharedCertificatePassword='';state.adminPasswordMode='group';state.adminGroupPassword='';state.userPasswordMode='group';state.userGroupPassword='';state.users=(record.request.users||[]).map(u=>({name:u.name,administrator:u.administrator,useSharedPassword:false,password:''}));inspection=record.inspection;resumeMode=true;step=5;render();}
 function packageStep(){
-  shell('Step 1 of 6','Select your TAK package','Choose the official TAK Server Docker ZIP. The installer verifies its contents, version, and SHA-256 before it can continue.',
-    '<div class="card"><div class="package-box"><div class="field"><label>TAK Server Docker ZIP</label><input id="packagePath" type="text" value="'+esc(state.packagePath)+'" placeholder="C:/path/to/takserver-docker-5.9-RELEASE.zip"></div><button class="btn" id="browse">Browse…</button><button class="btn" id="inspect">Inspect package</button></div><div class="inspection '+(inspection?'show':'')+'" id="inspection">'+inspectionHtml()+'</div></div><div class="notice warning">Select a standard TAK Server Docker ZIP, version 5.6 or later within 5.x. Major releases starting with 6.x are inspection only. Verify startup, administrator login and enrollment before use.</div>');
-  document.getElementById('browse').onclick=()=>browsePackages();
-  document.getElementById('packagePath').oninput=()=>{inspection=null;document.getElementById('inspection').innerHTML='';document.getElementById('next').disabled=true;};
-  document.getElementById('inspect').onclick=inspectPackage;
-  document.getElementById('next').disabled=!(inspection&&inspection.supported);
-  document.getElementById('next').onclick=()=>{state.packagePath=value('packagePath');step=2;render();};
+  shell('Step 1 of 6','Select your TAK package','Choose the official TAK Server Docker ZIP. The installer checks it automatically.',
+    '<div class="zip-drop" id="dropZone"><input id="zipFile" type="file" accept=".zip" hidden>'+
+    '<svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v2M3 7h6M3 10v9a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6M12 9v8m-4-4 4 4 4-4"/></svg>'+
+    '<h3 id="zipName">'+(inspection?esc(inspection.fileName):'Drop your ZIP here')+'</h3>'+
+    '<button type="button" class="btn primary" id="browse">'+(inspection?'Choose another ZIP':'Choose ZIP')+'</button>'+
+    '<div class="zip-note" role="status" id="zipStatus">'+(inspection?'TAK '+esc(inspection.version)+(inspection.supported?(inspection.evaluation?' · Ready for evaluation':' · Ready to continue'):' · Blocked'):'Files stay on this computer.')+'</div></div>'+
+    '<div id="inspection" aria-live="polite">'+inspectionHtml()+'</div>');
+  const picker=document.getElementById('zipFile'),zone=document.getElementById('dropZone');
+  const browse=document.getElementById('browse'),next=document.getElementById('next'),back=document.getElementById('back');
+  next.disabled=!inspection?.supported;
+  next.onclick=()=>{if(inspection?.supported){step=2;render();}};
+  browse.onclick=()=>picker.click();
+  picker.onchange=()=>selectZip(picker.files);
+  zone.ondragover=e=>{e.preventDefault();if(!browse.disabled)zone.classList.add('over');};
+  zone.ondragleave=()=>zone.classList.remove('over');
+  zone.ondrop=e=>{e.preventDefault();zone.classList.remove('over');return selectZip(e.dataTransfer.files);};
+  async function selectZip(files){
+    if(!files.length||browse.disabled)return;
+    const file=files[0],count=files.length;
+    picker.value='';
+    inspection=null;state.packagePath='';next.disabled=true;
+    document.getElementById('page-error')?.remove();
+    document.getElementById('inspection').innerHTML='';
+    document.getElementById('zipName').textContent=count===1?file.name:'Drop your ZIP here';
+    const status=document.getElementById('zipStatus');
+    if(count!==1||!file.name.toLowerCase().endsWith('.zip')||!file.size){
+      status.textContent='Choose one nonempty .zip file.';return;
+    }
+    browse.disabled=picker.disabled=back.disabled=true;
+    status.innerHTML='<span class="spinner"></span> Checking ZIP on this computer…';
+    try{
+      const result=await api('/api/package/upload',{method:'POST',body:file,headers:{'content-type':'application/zip'}},480000);
+      inspection={...result,fileName:file.name};
+      state.packagePath=result.path;
+      render();
+    }catch(error){status.textContent='Choose another ZIP or try again.';showError(error);}
+    finally{browse.disabled=picker.disabled=back.disabled=false;}
+  }
 }
-function inspectionHtml(){ if(!inspection)return ''; return '<div class="status-grid"><div class="status-item"><span>Detected version</span><strong class="'+(inspection.supported?'ok':'bad')+'">'+esc(inspection.version)+'</strong></div><div class="status-item"><span>Package entries</span><strong>'+inspection.entryCount+'</strong></div><div class="status-item"><span>Compatibility</span><strong class="'+(inspection.supported?'ok':'bad')+'">'+(inspection.supported?(inspection.evaluation?'Evaluation · PostgreSQL '+esc(inspection.database.major):'Supported'):'Blocked')+'</strong></div></div><p class="hash" style="margin-top:12px">SHA-256 '+esc(inspection.sha256)+'</p>'+(inspection.reason?'<div class="notice error">'+esc(inspection.reason)+'</div>':''); }
-async function inspectPackage(){
-  const button=document.getElementById('inspect');
-  const browse=document.getElementById('browse');
-  const pathInput=document.getElementById('packagePath');
-  const back=document.getElementById('back');
-  button.disabled=browse.disabled=pathInput.disabled=back.disabled=true;
-  document.getElementById('next').disabled=true;
-  inspection=null;
-  button.innerHTML='<span class="spinner"></span> Inspecting';
-  const status=document.getElementById('inspection');status.className='inspection show';status.textContent='Reading package contents and calculating SHA-256. Large ZIPs may take a moment.';
-  try{
-    state.packagePath=value('packagePath');
-    inspection=await api('/api/package/inspect',{method:'POST',body:JSON.stringify({path:state.packagePath})},190000);
-    state.packagePath=inspection.path;
-    render();
-  }catch(e){status.textContent='Package inspection did not complete.';showError(e);}
-  finally{button.disabled=browse.disabled=pathInput.disabled=back.disabled=false;button.textContent='Inspect package';}
-}
-async function browsePackages(path){
-  const button=document.getElementById('browse');button.disabled=true;button.textContent='Opening folders...';
-  const existing=document.getElementById('package-browser');if(existing)existing.remove();
-  try{
-    const listing=await api('/api/package/browse',{method:'POST',body:JSON.stringify({path:path===undefined?value('packagePath'):path})},15000);
-    const panel=document.createElement('div');panel.id='package-browser';panel.className='card';
-    panel.innerHTML='<h3>Choose a local TAK Docker ZIP</h3><p>Open a folder, then select a ZIP. Files stay on this computer.</p><div class="package-box" style="margin-top:16px"><div class="field"><label for="browseDirectory">Folder</label><input id="browseDirectory" type="text" value="'+esc(listing.directory)+'"></div><button class="btn" id="browseGo">Open folder</button><button class="btn" id="browseUp" '+(listing.parentDirectory?'':'disabled')+'>Up</button><button class="btn" id="browseCancel">Cancel</button></div><div class="file-list">'+listing.entries.map((entry,i)=>'<button class="btn" data-package-entry="'+i+'">'+(entry.directory?'Folder: ':'ZIP: ')+esc(entry.name)+'</button>').join('')+(listing.entries.length?'':'<p>No folders or ZIP files found here.</p>')+'</div>';
-    content.insertBefore(panel,content.querySelector('.actions'));
-    document.getElementById('browseGo').onclick=()=>browsePackages(value('browseDirectory'));
-    document.getElementById('browseUp').onclick=()=>browsePackages(listing.parentDirectory);
-    document.getElementById('browseCancel').onclick=()=>panel.remove();
-    document.querySelectorAll('[data-package-entry]').forEach(entryButton=>entryButton.onclick=()=>{
-      const entry=listing.entries[Number(entryButton.dataset.packageEntry)];
-      if(entry.directory)return browsePackages(entry.path);
-      state.packagePath=entry.path;inspection=null;packageStep();
-    });
-  }catch(e){showError(e);}
-  finally{button.disabled=false;button.textContent='Browse...';}
+function inspectionHtml(){
+  if(!inspection)return '';
+  return (inspection.reason?'<div class="notice error">'+esc(inspection.reason)+'</div>':'')+
+    '<details class="zip-details"><summary>Package details</summary><p>'+esc(inspection.entryCount)+' entries'+(inspection.database?' · PostgreSQL '+esc(inspection.database.major):'')+'</p><p class="hash">SHA-256 '+esc(inspection.sha256)+'</p></details>';
 }
 function identityStep(){
   shell('Step 2 of 6','Name the deployment','These names identify the Docker resources, TLS server identity, and certificate authority. They are validated before anything is created.',

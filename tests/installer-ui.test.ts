@@ -101,7 +101,7 @@ describe("installer startup", () => {
   it("restores package controls after inspection times out", async () => {
     vi.useFakeTimers();
     const fetch = vi.fn(async (path, options) => {
-      if (path === "/api/package/inspect") return new Promise<Response>((_resolve, reject) => {
+      if (path === "/api/package/upload") return new Promise<Response>((_resolve, reject) => {
         options.signal.addEventListener("abort", () => reject(new Error("aborted")));
       });
       return { ok: true, json: async () => path === "/api/system"
@@ -110,24 +110,22 @@ describe("installer startup", () => {
     const page = startup(fetch);
     await vi.advanceTimersByTimeAsync(0);
     page.elements.get("next").onclick();
-    page.elements.get("packagePath").value = "C:/packages/example.zip";
-    const inspecting = page.elements.get("inspect").onclick();
+    page.elements.get("zipFile").files = [{ name: "example.zip", size: 100 }];
+    const inspecting = page.elements.get("zipFile").onchange();
     expect(page.elements.get("browse").disabled).toBe(true);
-    await vi.advanceTimersByTimeAsync(190_000);
+    await vi.advanceTimersByTimeAsync(480_000);
     await inspecting;
     expect(page.elements.get("page-error").textContent).toContain("timed out");
-    expect(page.elements.get("inspect").disabled).toBe(false);
+    expect(page.elements.get("zipFile").disabled).toBe(false);
     expect(page.elements.get("browse").disabled).toBe(false);
-    expect(page.elements.get("packagePath").disabled).toBe(false);
     expect(page.elements.get("next").disabled).toBe(true);
   });
 
-  it("uses the in-page browser and displays an unsupported package result", async () => {
+  it("inspects dropped ZIPs automatically and blocks unsupported packages", async () => {
     vi.useFakeTimers();
     const fetch = vi.fn(async (path) => ({ ok: true, json: async () => {
       if (path === "/api/system") return { dockerReady: true, cpu: 4, memoryGiB: 16 };
-      if (path === "/api/package/browse") return { directory: "C:/packages", parentDirectory: "C:/", entries: [] };
-      if (path === "/api/package/inspect") return {
+      if (path === "/api/package/upload") return {
         path: "C:/packages/example.zip", version: "5.5", supported: false,
         reason: "Select TAK Server 5.x starting at 5.6.", entryCount: 99, sha256: "synthetic-hash",
       };
@@ -136,13 +134,17 @@ describe("installer startup", () => {
     const page = startup(fetch);
     await vi.advanceTimersByTimeAsync(0);
     page.elements.get("next").onclick();
-    await page.elements.get("browse").onclick();
-    expect(page.elements.get("package-browser").innerHTML).toContain("Choose a local TAK Docker ZIP");
-    expect(fetch.mock.calls.some(([path]) => path === "/api/package/select")).toBe(false);
-    await page.elements.get("inspect").onclick();
+    const zone = page.elements.get("dropZone");
+    zone.classList = { remove: vi.fn() };
+    const drop = (name: string) => zone.ondrop({ preventDefault: vi.fn(), dataTransfer: { files: [{ name, size: 9 }] } });
+    await drop("example.txt");
+    expect(page.elements.get("zipStatus").textContent).toContain("one nonempty");
+    expect(page.elements.get("next").disabled).toBe(true);
+    await drop("example.ZIP");
+    expect(fetch.mock.calls.filter(([path]) => path === "/api/package/upload")).toHaveLength(1);
     expect(page.elements.get("content").innerHTML).toContain("Blocked");
     expect(page.elements.get("next").disabled).toBe(true);
-    expect(page.elements.get("inspect").disabled).toBe(false);
+    expect(page.elements.get("zipFile").disabled).toBe(false);
   });
 
   it("offers diagnostics without completion retry when certificates were never created", async () => {

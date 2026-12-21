@@ -4,7 +4,7 @@ TAK Installer is a Docker-first guided installer for repeatable TAK Server insta
 
 ## Release compatibility
 
-Version `0.5.0-alpha.5` accepts standard TAK Server Docker releases in the 5.x series starting at 5.6, including 5.10, 5.12 and later minors. Major versions starting with 6.x can be inspected but require compatibility review before deployment. Drag each official ZIP onto **Inspect TAK ZIP.cmd** in the extracted Windows build, or run `npm run cli -- inspect "/path/to/package.zip"`. Inspection does not launch Docker. Check the reported digest against the distributor’s checksum when available.
+Version `0.5.0-alpha.6` accepts standard TAK Server Docker releases in the 5.x series starting at 5.6, including 5.10, 5.12 and later minors. Major versions starting with 6.x can be inspected but require compatibility review before deployment. Drag each official ZIP onto **Inspect TAK ZIP.cmd** in the extracted Windows build, or run `npm run cli -- inspect "/path/to/package.zip"`. Inspection does not launch Docker. Check the reported digest against the distributor’s checksum when available.
 
 Packages outside 5.7 must include the server and database Dockerfiles, certificate scripts, UserManager, network connectors and a recognizable versioned PostgreSQL data directory in configureInDocker.sh matching the postgres image. The installer uses the package database Dockerfile for these releases. For these packages, CLI plan and generate commands need the actual ZIP and exact version. Unknown layouts and releases below 5.6 are blocked. Use separate test directories and ports for each version. Never attach an existing database volume to a different release.
 
@@ -18,7 +18,7 @@ The current Windows milestone provides:
 
 - a local, non-technical browser wizard;
 - inspection of an operator-supplied standard TAK Server Docker package;
-- an in-page folder and ZIP browser, with bounded system checks and package inspection;
+- drag-and-drop ZIP selection and a native file picker with automatic inspection,
 - configurable deployment names, server identity, CA name, resources, and host ports;
 - separate CA/truststore, administrator, and standard-user password policies, with one password per group or unique PKCS#12 passwords per identity;
 - live Docker build, database initialization, TAK startup, certificate generation, and readiness progress;
@@ -49,7 +49,7 @@ For development from source on Windows:
 
 The wizard binds only to the local computer, creates a random session token, refuses to overwrite an existing deployment folder, and checks every selected host port before deployment. The final operator certificate archive contains private keys and must be stored as sensitive material. Certificate passwords are shown only in the live completion session and are not written into the sanitized installation record.
 
-If PowerShell blocks `npm.ps1`, use `npm.cmd install` and `npm.cmd run installer`. Open the displayed local address in Chrome or Edge if an editor's embedded browser stalls. Browse opens a folder list inside the wizard; it does not launch a separate Windows dialog. You can also paste an absolute ZIP path, including a quoted path copied from Explorer.
+If PowerShell blocks `npm.ps1`, use `npm.cmd install` and `npm.cmd run installer`. Open the displayed local address in Chrome or Edge if an editor's embedded browser stalls. Drop one official Docker ZIP or click **Choose ZIP**. The browser streams it to the installer on this computer. Allow space for one local copy per distinct accepted ZIP (up to 8 GiB each). Windows stores these in `%LOCALAPPDATA%\TAKInstaller\package-cache` for deployment recovery. Keep the copy while recovery is needed.
 
 System checks offer a retry button when they fail. Package inspection shows activity and returns an error after its time limit rather than leaving its controls disabled. Changing the package path requires a new inspection.
 

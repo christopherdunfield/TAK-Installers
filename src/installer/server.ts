@@ -11,6 +11,7 @@ import { z } from "zod";
 import { buildPlan } from "../domain/plan.js";
 import { JobManager, readArtifact, readBrowserCertificate, type InstallJob } from "./apply.js";
 import { InstallerRequestSchema, toDeploymentSpec } from "./model.js";
+import { receivePackage } from "./package-upload.js";
 import { browsePackageDirectory } from "./package-browser.js";
 import {
   inspectTakPackage,
@@ -143,8 +144,16 @@ const server = http.createServer(async (request, response) => {
       json(response, 200, await recoverableDeployments());
       return;
     }
+    if (request.method === "POST" && url.pathname === "/api/package/upload") {
+      if (request.headers["content-type"] !== "application/zip" || request.headers["x-tak-installer-token"] !== sessionToken) {
+        json(response, 403, { error: "Choose the ZIP from the local installer." });
+        return;
+      }
+      json(response, 200, await receivePackage(request, resolve(runtimeRoot, "..", "package-cache")));
+      return;
+    }
     if (request.method === "POST" && url.pathname === "/api/package/select") {
-      json(response, 410, { error: "Refresh the installer to use the in-page package browser." });
+      json(response, 410, { error: "Refresh the installer to choose a ZIP." });
       return;
     }
     if (request.method === "POST" && url.pathname === "/api/package/browse") {
