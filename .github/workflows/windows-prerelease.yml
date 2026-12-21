@@ -1,0 +1,37 @@
+name: Windows installer prerelease
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  package:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+      - run: npm run package:windows
+      - name: Check ZIP and publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $name = "TAK-Installer-$version-windows-x64"
+          $zip = "output/releases/$name.zip"
+          $checksum = "$zip.sha256"
+          $digest = (Get-FileHash $zip -Algorithm SHA256).Hash
+          if ($digest -ne ((Get-Content $checksum) -split ' ')[0]) { throw 'Checksum mismatch' }
+          Expand-Archive $zip -DestinationPath "$env:RUNNER_TEMP/test-installer"
+          $dir = "$env:RUNNER_TEMP/test-installer/$name"
+          foreach ($file in @('Inspect TAK ZIP.cmd','Start TAK Installer.cmd','engine/node.exe','app/dist/src/cli.js')) {
+            if (!(Test-Path -LiteralPath "$dir/$file")) { throw "Missing $file" }
+          }
+          $notes = 'Extract the Windows x64 ZIP and drag each official TAK Server Docker ZIP onto Inspect TAK ZIP.cmd. Launch Start TAK Installer.cmd for the wizard. TAK Server packages are supplied separately. The tested 5.7 profile is retained. Newer 5.x releases including 5.9 are for isolated evaluation only. Real deployment validation is pending.'
+          gh release create "v$version" $zip $checksum --target $env:GITHUB_SHA --prerelease --title "TAK Installer $version for Windows x64" --notes $notes
