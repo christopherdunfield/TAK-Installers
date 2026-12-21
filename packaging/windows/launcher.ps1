@@ -7,6 +7,24 @@ $node = Join-Path $packageRoot 'engine\node.exe'
 $app = Join-Path $packageRoot 'app'
 $dockerDownload = 'https://desktop.docker.com/win/main/amd64/Docker%20Desktop%20Installer.exe'
 
+function Open-InstallerBrowser([string]$readyPath) {
+    try {
+        $session = Get-Content -Raw -LiteralPath $readyPath -ErrorAction Stop | ConvertFrom-Json
+        $url = [string]$session.url
+        if ($url -cnotmatch '\Ahttp://127\.0\.0\.1:(1789[0-9]|179[01][0-9])/\z') { return $false }
+        $server = Get-Process -Id ([int]$session.pid) -ErrorAction Stop
+        if ($server.ProcessName -ne 'node') { return $false }
+    } catch { return $false }
+
+    Write-Host "Opening TAK Installer in your default browser. If it does not open, visit $url"
+    try { Start-Process -FilePath $url -ErrorAction Stop }
+    catch {
+        try { Start-Process -FilePath "$env:SystemRoot\explorer.exe" -ArgumentList $url -ErrorAction Stop }
+        catch { Write-Warning "Windows could not open the default browser. Open $url manually." }
+    }
+    return $true
+}
+
 function Get-PayloadHash([string]$path) {
     $stream = [IO.File]::OpenRead($path)
     $algorithm = [Security.Cryptography.SHA256]::Create()
@@ -78,9 +96,12 @@ try {
     }
 
     $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $readyPath = Join-Path $dataRoot "wizard-$([Diagnostics.Process]::GetCurrentProcess().SessionId).json"
     $mutex = [Threading.Mutex]::new($false, "Local\TAKInstaller-$sid")
     if (-not $mutex.WaitOne(0)) {
-        Write-Host 'TAK Installer is already running. Return to its browser tab or its launch window.'
+        if (-not (Open-InstallerBrowser $readyPath)) {
+            Write-Host 'TAK Installer is already starting. Check the original launcher window.'
+        }
         exit 0
     }
     try {
@@ -131,8 +152,23 @@ try {
         Write-Host "Private deployment data: $dataRoot"
         Write-Host 'Starting TAK Installer. Keep this window open until installation and downloads are finished.'
         Push-Location $app
-        try { & $node 'dist/src/installer/server.js'; $appExit = $LASTEXITCODE }
-        finally { Pop-Location }
+        # Launch from this interactive Windows session, once the server has bound its port.
+        $env:TAK_INSTALLER_READY_FILE = $readyPath
+        $env:TAK_INSTALLER_NO_BROWSER = '1'
+        try {
+            & $node 'dist/src/installer/server.js' | ForEach-Object {
+                Write-Host $_
+                if ($_ -like 'TAK Installer is ready at *') {
+                    if (-not (Open-InstallerBrowser $readyPath)) {
+                        Write-Warning 'Open the installer address printed above in your browser.'
+                    }
+                }
+            }
+            $appExit = $LASTEXITCODE
+        } finally {
+            Pop-Location
+            Remove-Item -LiteralPath $readyPath -Force -ErrorAction SilentlyContinue
+        }
         exit $appExit
     } finally { $mutex.ReleaseMutex(); $mutex.Dispose() }
 } catch {

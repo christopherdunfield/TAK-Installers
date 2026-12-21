@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0-alpha.4
+
+- Open the wizard in the default Windows browser when ready and reopen the running wizard on subsequent launches.
+
 ## 0.5.0-alpha.3
 
 - Allow all stable 5.x minors from 5.6 onward. Keep 6.x and later available for inspection only pending compatibility review.

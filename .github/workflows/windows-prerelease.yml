@@ -16,6 +16,9 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: npm test
+      - name: Test Windows browser launch
+        shell: powershell
+        run: .\tests\windows-launcher.ps1
       - run: npm run package:windows
       - name: Check ZIP and publish prerelease
         env:
@@ -33,5 +36,5 @@ jobs:
           foreach ($file in @('Inspect TAK ZIP.cmd','Start TAK Installer.cmd','engine/node.exe','app/dist/src/cli.js')) {
             if (!(Test-Path -LiteralPath "$dir/$file")) { throw "Missing $file" }
           }
-          $notes = 'Extract the Windows x64 ZIP and drag each official TAK Server Docker ZIP onto Inspect TAK ZIP.cmd. Launch Start TAK Installer.cmd for the wizard. TAK Server packages are supplied separately. Standard Docker releases in the 5.x series starting at 5.6 are eligible. TAK 6.x and later are inspection only. The 5.7 database fix is retained. Verify new package layouts in isolation.'
+          $notes = 'Extract the Windows x64 ZIP and drag each official TAK Server Docker ZIP onto Inspect TAK ZIP.cmd. Double-click Start TAK Installer.cmd to open or reopen the wizard in the default browser. TAK Server packages are supplied separately. Standard Docker releases in the 5.x series starting at 5.6 are eligible. TAK 6.x and later are inspection only. The 5.7 database fix is retained. Verify new package layouts in isolation.'
           gh release create "v$version" $zip $checksum --target $env:GITHUB_SHA --prerelease --title "TAK Installer $version for Windows x64" --notes $notes
