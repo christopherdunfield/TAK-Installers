@@ -19,9 +19,9 @@ export async function generateDockerBundle(spec: DeploymentSpec, plan: Deploymen
     throw new Error(`TAK ${spec.release.version} does not have a validated Docker compatibility profile for this package family.`);
   }
   const evaluation = track === "evaluation";
-  if (evaluation && (!inspected || ![15,16,17].includes(inspected.major) ||
+  if (evaluation && (!inspected || !Number.isSafeInteger(inspected.major) || inspected.major < 10 ||
       !["main","data"].some(dir => inspected.dataDirectory === `/var/lib/postgresql/${inspected.major}/${dir}`))) {
-    throw new Error("Newer TAK releases require inspection of a matching Docker ZIP before generation.");
+    throw new Error("TAK releases outside 5.7 require inspection of a matching Docker ZIP before generation.");
   }
   const data = evaluation ? inspected!.dataDirectory : "/var/lib/postgresql/15/data";
   const databaseDescription = evaluation

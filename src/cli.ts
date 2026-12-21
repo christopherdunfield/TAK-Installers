@@ -30,7 +30,9 @@ async function main(): Promise<void> {
   }
   const spec = await loadSpec(specPath);
   let database;
-  if (releaseTrack(spec.release.version) === "evaluation") {
+  const track = releaseTrack(spec.release.version);
+  if (track === "blocked") throw new Error("TAK Server 5.6 or later is required.");
+  if (track === "evaluation") {
     const inspection = await inspectTakPackage(spec.release.packagePath);
     if (!inspection.supported) throw new Error(inspection.reason);
     if (inspection.version !== spec.release.version ||

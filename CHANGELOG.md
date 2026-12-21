@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0-alpha.2
+
+- Accept standard Docker releases from TAK 5.6 onward. Inspect the database image and matching storage path for releases outside 5.7.
+
 ## 0.5.0-alpha.1
 
 - Install PostgreSQL 15 and PostGIS together on TAK 5.7 and verify extension loading before deployment.

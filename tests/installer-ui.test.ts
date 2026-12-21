@@ -128,8 +128,8 @@ describe("installer startup", () => {
       if (path === "/api/system") return { dockerReady: true, cpu: 4, memoryGiB: 16 };
       if (path === "/api/package/browse") return { directory: "C:/packages", parentDirectory: "C:/", entries: [] };
       if (path === "/api/package/inspect") return {
-        path: "C:/packages/example.zip", version: "5.6", supported: false,
-        reason: "Only TAK 5.7 can apply", entryCount: 99, sha256: "synthetic-hash",
+        path: "C:/packages/example.zip", version: "5.5", supported: false,
+        reason: "TAK Server 5.6 or later is required", entryCount: 99, sha256: "synthetic-hash",
       };
       return [];
     } }) as Response);

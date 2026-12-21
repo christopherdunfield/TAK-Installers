@@ -71,8 +71,8 @@ describe("Docker bundle generation", () => {
     }
   });
 
-  it("requires inspected storage for newer packages and keeps the supplied database recipe", async () => {
-    const spec = dockerSpec("5.9-RELEASE-1");
+  it.each(["5.6-RELEASE-57", "5.9-RELEASE-1", "6.0"])("uses inspected storage and the supplied recipe for %s", async version => {
+    const spec = dockerSpec(version);
     const plan = buildPlan(spec);
     expect(plan.warnings.some(w => w.code === "TAK_DOCKER_EVALUATION_ONLY")).toBe(true);
     const output = await mkdtemp(join(tmpdir(), "tak-eval-"));
@@ -89,8 +89,8 @@ describe("Docker bundle generation", () => {
     }
   });
 
-  it("fails closed when TAK 5.6 is selected before its profile is validated", async () => {
-    const spec = dockerSpec("5.6-RELEASE-57");
+  it("rejects releases below 5.6", async () => {
+    const spec = dockerSpec("5.5-RELEASE-57");
     await expect(generateDockerBundle(spec, buildPlan(spec), "unused")).rejects.toThrow(
       /does not have a validated Docker compatibility profile/,
     );

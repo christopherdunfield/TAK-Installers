@@ -64,7 +64,7 @@ export async function inspectTakPackage(packagePath: string): Promise<PackageIns
   try {
     for (const name of ["docker/Dockerfile.takserver", "docker/Dockerfile.takserver-db",
       "tak/CoreConfig.example.xml", "tak/certs/makeRootCa.sh", "tak/certs/makeCert.sh"]) required(name);
-    if (track === "blocked") reason = "Expected a standard TAK 5.7 or later 5.x release. Other versions require their own Docker profile.";
+    if (track === "blocked") reason = "Select a standard TAK Server Docker release, version 5.6 or later.";
     if (track === "evaluation") {
       required("tak/utils/UserManager.jar");
       const [recipe, bootstrap, xml] = await Promise.all([

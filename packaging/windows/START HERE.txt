@@ -9,7 +9,7 @@ TAK INSTALLER - WINDOWS x64
 4. Complete Docker Desktop's installer and first-run prompts if it is missing.
    Review Docker's terms and your organization's licensing requirements.
 5. The TAK wizard opens when Docker's Linux engine and Compose are ready.
-6. Select your legitimately obtained standard TAK Server Docker ZIP (5.7 tested, newer 5.x evaluation only).
+6. Select your legitimately obtained standard TAK Server Docker ZIP (5.6 or later, subject to package layout checks).
 
 Node.js and the application's dependencies are included. No npm, Git, or source
 build is needed. Internet is needed for missing prerequisites and Docker builds.

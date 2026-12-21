@@ -33,5 +33,5 @@ jobs:
           foreach ($file in @('Inspect TAK ZIP.cmd','Start TAK Installer.cmd','engine/node.exe','app/dist/src/cli.js')) {
             if (!(Test-Path -LiteralPath "$dir/$file")) { throw "Missing $file" }
           }
-          $notes = 'Extract the Windows x64 ZIP and drag each official TAK Server Docker ZIP onto Inspect TAK ZIP.cmd. Launch Start TAK Installer.cmd for the wizard. TAK Server packages are supplied separately. The tested 5.7 profile is retained. Newer 5.x releases including 5.9 are for isolated evaluation only. Real deployment validation is pending.'
+          $notes = 'Extract the Windows x64 ZIP and drag each official TAK Server Docker ZIP onto Inspect TAK ZIP.cmd. Launch Start TAK Installer.cmd for the wizard. TAK Server packages are supplied separately. Standard Docker releases from 5.6 onward are eligible. The 5.7 database fix is retained. Verify new package layouts in isolation.'
           gh release create "v$version" $zip $checksum --target $env:GITHUB_SHA --prerelease --title "TAK Installer $version for Windows x64" --notes $notes

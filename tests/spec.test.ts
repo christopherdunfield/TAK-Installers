@@ -47,6 +47,7 @@ describe("deployment specification", () => {
   it("accepts a production-sized Docker profile", () => {
     const spec = DeploymentSpecSchema.parse(validSpec);
     expect(buildPlan(spec).warnings).toEqual([
+      expect.objectContaining({ code: "TAK_DOCKER_EVALUATION_ONLY" }),
       expect.objectContaining({ code: "FEDERATION_TRUST_REQUIRED" }),
     ]);
   });
